@@ -1,0 +1,179 @@
+// Detección de soluciones. Se usa para declarar la derrota durante la partida y
+// para verificar que los niveles son resolubles.
+//
+// Propiedad clave (verificada por las pruebas): el estado del tablero depende solo de
+// QUÉ piezas se han eliminado, no del orden. Por tanto un estado tiene solución si
+// existe un subconjunto K de las piezas restantes tal que, al eliminar las demás,
+// la gravedad deja exactamente la figura objetivo.
+//
+// solve() busca K como un problema de cobertura exacta: cada pieza conservada acaba
+// en una posición final (su posición actual desplazada d >= 0 filas hacia abajo) cuyas
+// casillas están todas dentro del objetivo, y esas posiciones cubren el objetivo sin
+// solaparse. Cada cobertura candidata se confirma aplicando la gravedad.
+import { cellKey, stateKey } from './grid.js';
+import { settle } from './gravity.js';
+import { cannotReachTarget, matchesTarget, removePiece } from './rules.js';
+
+/** Posiciones finales posibles de cada pieza: desplazamientos d que caen dentro del objetivo. */
+function placements(state, targetKeys) {
+  const result = [];
+  for (const piece of state.pieces) {
+    for (let d = 0; ; d++) {
+      const keys = [];
+      let inside = true;
+      let outOfBoard = false;
+      for (const [x, y] of piece.cells) {
+        if (y + d >= state.height) { outOfBoard = true; break; }
+        const key = cellKey(x, y + d);
+        if (!targetKeys.has(key)) inside = false;
+        keys.push(key);
+      }
+      if (outOfBoard) break;
+      if (inside) result.push({ id: piece.id, d, keys });
+    }
+  }
+  return result;
+}
+
+function keptState(state, keep) {
+  return { ...state, pieces: state.pieces.filter((p) => keep.has(p.id)) };
+}
+
+/**
+ * Recorre las coberturas exactas del objetivo y llama a onSolution(keepSet) con cada
+ * conjunto de piezas que, conservado, produce la figura. Si onSolution devuelve true, se detiene.
+ */
+function searchCovers(state, target, onSolution, budget) {
+  const targetKeys = new Set(target.cells.map(([x, y]) => cellKey(x, y)));
+  const byCell = new Map([...targetKeys].map((k) => [k, []]));
+  for (const p of placements(state, targetKeys)) for (const k of p.keys) byCell.get(k).push(p);
+
+  const covered = new Set();
+  const used = new Set();
+  const seen = new Set();
+  let nodes = 0;
+
+  function recurse() {
+    if (++nodes > budget.maxNodes) throw new Error('Límite de búsqueda superado');
+    if (covered.size === targetKeys.size) {
+      const key = [...used].sort().join('');
+      if (seen.has(key)) return false;
+      seen.add(key);
+      const kept = keptState(state, new Set(used));
+      return matchesTarget(settle(kept).state, target) ? onSolution(new Set(used)) === true : false;
+    }
+    // Casilla sin cubrir con menos alternativas (poda MRV).
+    let best = null;
+    let bestOptions = null;
+    for (const k of targetKeys) {
+      if (covered.has(k)) continue;
+      const options = byCell.get(k).filter((p) => !used.has(p.id) && p.keys.every((c) => !covered.has(c)));
+      if (options.length === 0) return false;
+      if (!best || options.length < bestOptions.length) {
+        best = k;
+        bestOptions = options;
+        if (options.length === 1) break;
+      }
+    }
+    for (const p of bestOptions) {
+      used.add(p.id);
+      for (const c of p.keys) covered.add(c);
+      const stop = recurse();
+      for (const c of p.keys) covered.delete(c);
+      used.delete(p.id);
+      if (stop) return true;
+    }
+    return false;
+  }
+
+  recurse();
+  return nodes;
+}
+
+/**
+ * ¿Tiene solución el estado? Devuelve qué piezas conservar y cuáles eliminar
+ * (en cualquier orden).
+ * @returns {{ solvable: boolean, keep: string[] | null, solution: string[] | null, nodes: number }}
+ */
+export function solve(state, target, { maxNodes = 2_000_000 } = {}) {
+  if (cannotReachTarget(state, target)) return { solvable: false, keep: null, solution: null, nodes: 0 };
+  let keep = null;
+  const nodes = searchCovers(state, target, (set) => { keep = set; return true; }, { maxNodes });
+  if (!keep) return { solvable: false, keep: null, solution: null, nodes };
+  return {
+    solvable: true,
+    keep: state.pieces.filter((p) => keep.has(p.id)).map((p) => p.id),
+    solution: state.pieces.filter((p) => !keep.has(p.id)).map((p) => p.id),
+    nodes,
+  };
+}
+
+export function isSolvable(state, target) {
+  return solve(state, target).solvable;
+}
+
+/** Todos los conjuntos de piezas a conservar que resuelven el estado (hasta `limit`). */
+export function enumerateSolutions(state, target, { limit = 1000, maxNodes = 5_000_000 } = {}) {
+  const found = [];
+  if (cannotReachTarget(state, target)) return found;
+  searchCovers(state, target, (set) => {
+    found.push(state.pieces.filter((p) => set.has(p.id)).map((p) => p.id));
+    return found.length >= limit;
+  }, { maxNodes });
+  return found;
+}
+
+// ---------------------------------------------------------------------------
+// Búsqueda de referencia (exhaustiva sobre estados). Más lenta; se conserva para
+// contrastar el solucionador principal en las pruebas con tableros pequeños.
+
+export function solveBySearch(state, target, { maxStates = 500000 } = {}) {
+  const dead = new Set();
+  let explored = 0;
+
+  function search(current) {
+    if (matchesTarget(current, target)) return [];
+    if (cannotReachTarget(current, target)) return null;
+    const key = stateKey(current);
+    if (dead.has(key)) return null;
+    explored += 1;
+    if (explored > maxStates) throw new Error('Límite de búsqueda superado');
+    for (const piece of current.pieces) {
+      const rest = search(removePiece(current, piece.id).state);
+      if (rest) return [piece.id, ...rest];
+    }
+    dead.add(key);
+    return null;
+  }
+
+  const solution = search(state);
+  return { solvable: solution !== null, solution, explored };
+}
+
+/**
+ * Enumera todos los estados alcanzables (solo para tableros pequeños).
+ * Devuelve un Map clave -> { state, removed: string[] } con un camino de ejemplo.
+ */
+export function reachableStates(initial) {
+  const seen = new Map();
+  const queue = [{ state: initial, removed: [] }];
+  seen.set(stateKey(initial), queue[0]);
+  while (queue.length) {
+    const { state, removed } = queue.shift();
+    for (const piece of state.pieces) {
+      const next = removePiece(state, piece.id).state;
+      const key = stateKey(next);
+      if (!seen.has(key)) {
+        const entry = { state: next, removed: [...removed, piece.id] };
+        seen.set(key, entry);
+        queue.push(entry);
+      }
+    }
+  }
+  return seen;
+}
+
+/** Estados alcanzables que coinciden con el objetivo (solo para tableros pequeños). */
+export function winningStates(initial, target) {
+  return [...reachableStates(initial).values()].filter(({ state }) => matchesTarget(state, target));
+}
