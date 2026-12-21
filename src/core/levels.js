@@ -2,7 +2,7 @@
 // Generado con tools/level-lab a partir de las siluetas de tools/level-lab/specs.js
 // (pwsh -File tools/build-levels.ps1). Para cambiar un nivel, editar specs.js y regenerar.
 // 'solution' lista las piezas a eliminar; sirven en cualquier orden.
-import { parseLevel } from './level.js';
+import { parseLevel } from './level.js?v=a95e376';
 
 export const LEVEL_DEFS = [
   {

@@ -2,7 +2,7 @@
 // Una pieza está apoyada si al menos una de sus casillas toca el suelo o una
 // pieza que, a su vez, está apoyada. Las piezas no apoyadas bajan una fila a la vez,
 // todas a la vez, hasta que ninguna puede bajar. No giran ni se desplazan lateralmente.
-import { occupancy, shiftDown } from './grid.js';
+import { occupancy, shiftDown } from './grid.js?v=a95e376';
 
 /** Ids de las piezas apoyadas (directa o indirectamente) en el suelo. */
 export function supportedIds(state) {

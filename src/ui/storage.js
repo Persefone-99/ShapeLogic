@@ -1,8 +1,8 @@
 // Guardado del progreso en localStorage, tolerante a fallos: si el almacenamiento no
 // existe, está bloqueado o lleno, el juego sigue funcionando con el progreso en memoria.
-import { parseProgress, serializeProgress } from '../core/progress.js';
-import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js';
-import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js';
+import { parseProgress, serializeProgress } from '../core/progress.js?v=a95e376';
+import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=a95e376';
+import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=a95e376';
 
 export const PROGRESS_KEY = 'shape-logic.progress';
 

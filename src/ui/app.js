@@ -1,25 +1,25 @@
 // Controlador de la interfaz: pantallas (menú, niveles, partida, ajustes y final), progreso,
 // idioma y conexión de la lógica (Game) con el dibujo y los controles.
-import { Game, STATUS } from '../core/game.js';
+import { Game, STATUS } from '../core/game.js?v=a95e376';
 import {
   continueLevel, emptyProgress, isCampaignComplete, isUnlocked, levelState, recordCompletion,
-} from '../core/progress.js';
-import { attachPointerInput, cellFromPoint } from './input.js';
-import { fitGrid } from './layout.js';
-import { BoardView, buildShape, colorFor, fallSchedule, renderTarget } from './renderer.js';
-import { restoreGame, serializeGame } from '../core/savegame.js';
+} from '../core/progress.js?v=a95e376';
+import { attachPointerInput, cellFromPoint } from './input.js?v=a95e376';
+import { fitGrid } from './layout.js?v=a95e376';
+import { BoardView, buildShape, colorFor, fallSchedule, renderTarget } from './renderer.js?v=a95e376';
+import { restoreGame, serializeGame } from '../core/savegame.js?v=a95e376';
 import {
   createAbilityStore, createGameStore, createProgressStore, createSettingsStore, memoryStorage,
-} from './storage.js';
-import { SilentAudio } from '../audio/engine.js';
-import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js';
+} from './storage.js?v=a95e376';
+import { SilentAudio } from '../audio/engine.js?v=a95e376';
+import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=a95e376';
 import {
   ABILITY_IDS, abilitiesUsableOn, addCharges, consumeCharge, devAbilities, grantInitialCharges, markIntroSeen, UNLOCK_LEVEL,
-} from '../core/abilities.js';
-import { abilityHint } from '../core/hints.js';
-import { ABILITY_ICONS } from './icons.js';
-import { NoRewardedAds } from './ads.js';
-import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js';
+} from '../core/abilities.js?v=a95e376';
+import { abilityHint } from '../core/hints.js?v=a95e376';
+import { ABILITY_ICONS } from './icons.js?v=a95e376';
+import { NoRewardedAds } from './ads.js?v=a95e376';
+import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=a95e376';
 
 // removeMs: desaparición de la pieza; fallCellMs: caída de una casilla (la duración crece con
 // la raíz de la distancia: caída acelerada). Una caída de 8 casillas dura unos 370 ms.

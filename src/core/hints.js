@@ -5,8 +5,8 @@
 // piezas a conservar; y p es necesaria en todas las soluciones si y solo si, al eliminarla,
 // el estado deja de tener solución. Cada pista se confirma así, con el solucionador, sobre
 // el estado resultante de eliminar la pieza.
-import { matchesTarget, removePiece } from './rules.js';
-import { solve } from './solver.js';
+import { matchesTarget, removePiece } from './rules.js?v=a95e376';
+import { solve } from './solver.js?v=a95e376';
 
 // `required`: piezas protegidas, que toda solución debe conservar y que nunca se recomiendan.
 const solvableAfterRemoving = (state, target, id, required) => solve(removePiece(state, id).state, target, { required }).solvable;

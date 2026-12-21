@@ -6,7 +6,7 @@
 // (en juego o derrota). Al recuperar, la partida se reconstruye repitiendo las
 // eliminaciones desde el nivel original y se comprueba que coincide con lo guardado; así
 // un dato dañado o de una versión anterior del nivel nunca produce un tablero imposible.
-import { Game, STATUS } from './game.js';
+import { Game, STATUS } from './game.js?v=a95e376';
 
 export const SAVE_VERSION = 1;
 

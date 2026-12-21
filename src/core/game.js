@@ -1,9 +1,9 @@
 // Estado de una partida: eliminación, historial (para el futuro "deshacer"),
 // reinicio y estado de victoria o derrota. Sin DOM.
-import { clonePieces, pieceIdAt } from './grid.js';
-import { initialState } from './level.js';
-import { matchesTarget, removePiece } from './rules.js';
-import { isSolvable } from './solver.js';
+import { clonePieces, pieceIdAt } from './grid.js?v=a95e376';
+import { initialState } from './level.js?v=a95e376';
+import { matchesTarget, removePiece } from './rules.js?v=a95e376';
+import { isSolvable } from './solver.js?v=a95e376';
 
 export const STATUS = Object.freeze({ PLAYING: 'playing', WON: 'won', LOST: 'lost' });
 

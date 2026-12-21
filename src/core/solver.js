@@ -10,9 +10,9 @@
 // en una posición final (su posición actual desplazada d >= 0 filas hacia abajo) cuyas
 // casillas están todas dentro del objetivo, y esas posiciones cubren el objetivo sin
 // solaparse. Cada cobertura candidata se confirma aplicando la gravedad.
-import { cellKey, stateKey } from './grid.js';
-import { settle } from './gravity.js';
-import { cannotReachTarget, matchesTarget, removePiece } from './rules.js';
+import { cellKey, stateKey } from './grid.js?v=a95e376';
+import { settle } from './gravity.js?v=a95e376';
+import { cannotReachTarget, matchesTarget, removePiece } from './rules.js?v=a95e376';
 
 /** Posiciones finales posibles de cada pieza: desplazamientos d que caen dentro del objetivo. */
 function placements(state, targetKeys) {
