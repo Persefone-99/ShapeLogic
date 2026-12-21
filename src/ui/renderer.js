@@ -242,6 +242,38 @@ export class BoardView {
   }
 
   /**
+   * Marca las piezas protegidas (escudo dorado permanente). El elemento de cada pieza se
+   * conserva al caer, así que la marca la acompaña. Lista vacía: sin protecciones.
+   */
+  setProtected(ids, icon = '') {
+    const keep = new Set(ids);
+    for (const el of this.el.querySelectorAll('.piece.protected')) {
+      if (keep.has(el.dataset.pieceId)) continue;
+      el.classList.remove('protected');
+      el.querySelector('.shield-badge')?.remove();
+    }
+    for (const id of keep) {
+      const el = this.pieceEl(id);
+      if (!el || el.classList.contains('protected')) continue;
+      el.classList.add('protected');
+      const badge = document.createElement('span');
+      badge.className = 'shield-badge';
+      badge.innerHTML = icon;
+      el.querySelector('.cell')?.append(badge);
+    }
+  }
+
+  /** Pulsación breve del escudo al intentar eliminar una pieza protegida. */
+  pulseShield(id) {
+    const el = this.pieceEl(id);
+    if (!el) return;
+    el.classList.remove('shield-pulse');
+    void el.offsetWidth;
+    el.classList.add('shield-pulse');
+    setTimeout(() => el.classList.remove('shield-pulse'), 500);
+  }
+
+  /**
    * Resalta la pieza de una pista (`scanner` o `protection`) con su color y su icono, o quita
    * el resaltado (id null). Solo es visual: la pieza se puede tocar igual.
    */

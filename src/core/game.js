@@ -20,6 +20,9 @@ export class Game {
   restart() {
     this.state = initialState(this.level);
     this.history = [];
+    // Piezas protegidas (habilidad Protección): no se pueden eliminar en todo el intento.
+    // Se conservan al deshacer; reiniciar las quita.
+    this.protected = new Set();
     this.removed = [];
     this.moves = 0;
     this.status = this.#evaluate();
@@ -42,6 +45,7 @@ export class Game {
   remove(pieceId) {
     if (this.status !== STATUS.PLAYING) return null;
     if (!this.state.pieces.some((p) => p.id === pieceId)) return null;
+    if (this.protected.has(pieceId)) return null;
     this.history.push(this.snapshot());
     const { state, falls } = removePiece(this.state, pieceId);
     this.state = state;
@@ -70,12 +74,27 @@ export class Game {
     this.state = { ...this.state, pieces: clonePieces(previous.pieces) };
     this.removed = [...previous.removed];
     this.moves = previous.moves;
-    this.status = previous.status;
+    // Las protecciones se conservan: el estado se recalcula teniéndolas en cuenta.
+    this.status = this.protected.size ? this.#evaluate() : previous.status;
+    return true;
+  }
+
+  isProtected(pieceId) {
+    return this.protected.has(pieceId);
+  }
+
+  /** Protege una pieza del tablero. false si no está en juego, no existe o ya estaba protegida. */
+  protect(pieceId) {
+    if (this.status !== STATUS.PLAYING || this.protected.has(pieceId)) return false;
+    if (!this.state.pieces.some((p) => p.id === pieceId)) return false;
+    this.protected.add(pieceId);
+    this.status = this.#evaluate();
     return true;
   }
 
   #evaluate() {
     if (matchesTarget(this.state, this.level.target)) return STATUS.WON;
-    return isSolvable(this.state, this.level.target) ? STATUS.PLAYING : STATUS.LOST;
+    const required = this.protected.size ? this.protected : null;
+    return isSolvable(this.state, this.level.target, required) ? STATUS.PLAYING : STATUS.LOST;
   }
 }

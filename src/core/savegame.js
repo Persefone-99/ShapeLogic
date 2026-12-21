@@ -28,7 +28,8 @@ const compact = (pieces) => pieces.map((p) => [p.id, p.cells.map(([x, y]) => [x,
  * no se guarda: devuelve null.
  */
 export function serializeGame(game) {
-  if (game.status === STATUS.WON || game.removed.length === 0) return null;
+  const guarded = [...(game.protected ?? [])];
+  if (game.status === STATUS.WON || (game.removed.length === 0 && guarded.length === 0)) return null;
   const last = game.history[game.history.length - 1] ?? null;
   return {
     version: SAVE_VERSION,
@@ -38,6 +39,7 @@ export function serializeGame(game) {
     removed: [...game.removed],
     pieces: compact(game.pieces),
     undo: last ? { removed: [...last.removed], pieces: compact(last.pieces), status: last.status } : null,
+    protected: guarded,
   };
 }
 
@@ -52,22 +54,29 @@ export function restoreGame(level, data) {
     if (!data || typeof data !== 'object' || data.version !== SAVE_VERSION) return { game: null, issue: 'dañado' };
     if (data.level !== level.id) return { game: null, issue: 'otro nivel' };
     if (data.fingerprint !== levelFingerprint(level)) return { game: null, issue: 'nivel cambiado' };
-    if (!Array.isArray(data.removed) || data.removed.length === 0 || !data.removed.every((id) => typeof id === 'string')) {
+    const guarded = data.protected ?? [];
+    const isIds = (list) => Array.isArray(list) && list.every((id) => typeof id === 'string');
+    if (!isIds(data.removed) || !isIds(guarded) || (data.removed.length === 0 && guarded.length === 0)) {
       return { game: null, issue: 'dañado' };
     }
     const game = new Game(level);
+    // Las protecciones se aplican primero: una pieza protegida nunca se ha eliminado.
+    for (const id of guarded) {
+      if (!game.protect(id)) return { game: null, issue: 'dañado' };
+    }
     for (const id of data.removed) {
       if (!game.remove(id)) return { game: null, issue: 'dañado' }; // pieza inexistente o partida ya terminada
     }
     // Comprobaciones cruzadas con lo guardado.
     const last = game.history[game.history.length - 1];
+    const undoOk = last
+      ? Boolean(data.undo) && sameJSON(last.removed, data.undo.removed)
+        && sameJSON(compact(last.pieces), data.undo.pieces) && last.status === data.undo.status
+      : !data.undo;
     const consistent = game.status !== STATUS.WON
       && game.status === data.status
       && sameJSON(compact(game.pieces), data.pieces)
-      && data.undo
-      && sameJSON(last.removed, data.undo.removed)
-      && sameJSON(compact(last.pieces), data.undo.pieces)
-      && last.status === data.undo.status;
+      && undoOk;
     return consistent ? { game, issue: null } : { game: null, issue: 'dañado' };
   } catch {
     return { game: null, issue: 'dañado' };

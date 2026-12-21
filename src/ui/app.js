@@ -588,14 +588,23 @@ export class App {
       this.audio.play('click');
       return this.#rechargeAbility(id);
     }
-    const piece = abilityHint(id, this.game.state, this.level.target);
+    const piece = abilityHint(id, this.game.state, this.level.target, this.game.protected);
     if (!piece) {
       this.audio.play('click');
-      this.#showMessage('hint.none', {}, 'warn');
+      this.#showMessage(id === 'protection' && this.game.protected.size ? 'hint.allProtected' : 'hint.none', {}, 'warn');
       return false;
     }
     this.audio.play(id);
     this.#saveAbilities(consumeCharge(this.abilities, id));
+    // Protección: la pieza queda protegida de verdad durante todo el intento (se guarda).
+    if (id === 'protection') {
+      this.game.protect(piece);
+      this.#persist(this.game.status);
+      this.#renderProtection();
+      this.#renderAbilities();
+      this.#showMessage('hint.protection', {}, id);
+      return true;
+    }
     this.hint = { ability: id, piece };
     this.root.dataset.hint = id;
     this.root.dataset.hintPiece = piece;
@@ -634,6 +643,14 @@ export class App {
     this.#saveAbilities(addCharges(this.abilities, id, 1));
     if (stillHere) this.#showMessage('hint.recharged', { name }, id);
     return true;
+  }
+
+  /** Escudos de las piezas protegidas (permanentes en el intento; no son una pista). */
+  #renderProtection() {
+    const ids = this.game.status === STATUS.WON ? [] : [...this.game.protected];
+    this.view.setProtected(ids, ABILITY_ICONS.protection);
+    if (ids.length) this.root.dataset.protected = ids.join(',');
+    else delete this.root.dataset.protected;
   }
 
   #clearHint() {
@@ -746,6 +763,7 @@ export class App {
     clearTimeout(this.timer);
     this.hideOverlay();
     this.view.render(this.game.pieces);
+    this.#renderProtection();
     this.setBusy(false);
     this.setStatus(this.game.status);
     this.root.dataset.level = String(this.index + 1);
@@ -853,6 +871,12 @@ export class App {
     if (this.busy || this.paused || this.screen !== 'game' || this.game.status !== STATUS.PLAYING) return;
     const id = this.pieceAtPoint(point);
     if (!id) return;
+    // Pieza protegida: no se elimina; solo late el escudo.
+    if (this.game.isProtected(id)) {
+      this.view.pulseShield(id);
+      this.audio.play('click');
+      return;
+    }
     const token = this.token;
     this.setBusy(true);
     this.view.setHover(null);
@@ -873,6 +897,7 @@ export class App {
     await this.view.animateFalls(this.game.pieces, result.falls, this.timing.fallCellMs);
     if (token !== this.token) return;
     this.view.render(this.game.pieces);
+    this.#renderProtection();
     this.setBusy(false);
     this.setStatus(result.status);
     if (result.status === STATUS.WON) this.onWin();
@@ -901,6 +926,7 @@ export class App {
   }
 
   onWin() {
+    this.view.setProtected([]); // al completar el nivel, la protección desaparece
     this.view.celebrate();
     this.audio.play('win', { game: true });
     const last = this.index === this.levels.length - 1;

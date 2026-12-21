@@ -10,29 +10,27 @@
 
 const TEXTS = {
   es: {
-    badge: 'Anuncio de demostración',
-    title: 'Anuncio simulado',
-    note: 'Esto no es publicidad real: simula el anuncio recompensado de la versión final.',
-    reward: 'Recompensa al terminar: {reward}',
-    left: 'Quedan {s} s',
-    done: 'Recompensa obtenida',
-    cancel: 'Cancelar (sin recompensa)',
+    badge: 'Anuncio simulado',
+    title: '{reward}',
+    note: 'Demo · sin publicidad real',
+    left: '{s} s',
+    done: '✓',
+    cancel: 'Cancelar',
     rewards: {
-      restart: 'reiniciar el nivel', undo: 'deshacer el último movimiento',
-      'ability:scanner': '+1 carga de Escáner', 'ability:protection': '+1 carga de Protección',
+      restart: '↺ Reiniciar', undo: '↶ Deshacer',
+      'ability:scanner': '+1 Escáner', 'ability:protection': '+1 Protección',
     },
   },
   en: {
-    badge: 'Demo ad',
-    title: 'Simulated ad',
-    note: 'This is not a real ad: it simulates the rewarded ad of the final version.',
-    reward: 'Reward when it ends: {reward}',
-    left: '{s} s left',
-    done: 'Reward earned',
-    cancel: 'Cancel (no reward)',
+    badge: 'Simulated ad',
+    title: '{reward}',
+    note: 'Demo · not a real ad',
+    left: '{s} s',
+    done: '✓',
+    cancel: 'Cancel',
     rewards: {
-      restart: 'restart the level', undo: 'undo the last move',
-      'ability:scanner': '+1 Scanner charge', 'ability:protection': '+1 Protection charge',
+      restart: '↺ Restart', undo: '↶ Undo',
+      'ability:scanner': '+1 Scanner', 'ability:protection': '+1 Protection',
     },
   },
 };
@@ -70,16 +68,14 @@ export class SimulatedRewardedAds {
         <p class="demo-ad-badge"></p>
         <p class="overlay-title demo-ad-title"></p>
         <p class="overlay-text demo-ad-note"></p>
-        <p class="demo-ad-reward"></p>
         <div class="demo-ad-bar" aria-hidden="true"><span class="demo-ad-fill"></span></div>
         <p class="demo-ad-left" aria-live="polite"></p>
         <button class="btn demo-ad-cancel" type="button"></button>
       </div>`;
     const $ = (sel) => el.querySelector(sel);
     $('.demo-ad-badge').textContent = t.badge;
-    $('.demo-ad-title').textContent = t.title;
+    $('.demo-ad-title').textContent = t.title.replace('{reward}', t.rewards[placement] ?? '—');
     $('.demo-ad-note').textContent = t.note;
-    $('.demo-ad-reward').textContent = t.reward.replace('{reward}', t.rewards[placement] ?? '—');
     $('.demo-ad-left').textContent = t.left.replace('{s}', seconds);
     $('.demo-ad-cancel').textContent = t.cancel;
     const fill = $('.demo-ad-fill');

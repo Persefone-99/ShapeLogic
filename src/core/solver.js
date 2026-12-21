@@ -92,13 +92,18 @@ function searchCovers(state, target, onSolution, budget) {
 
 /**
  * ¿Tiene solución el estado? Devuelve qué piezas conservar y cuáles eliminar
- * (en cualquier orden).
+ * (en cualquier orden). `required`: piezas que la solución debe conservar (Protección).
  * @returns {{ solvable: boolean, keep: string[] | null, solution: string[] | null, nodes: number }}
  */
-export function solve(state, target, { maxNodes = 2_000_000 } = {}) {
+export function solve(state, target, { maxNodes = 2_000_000, required = null } = {}) {
   if (cannotReachTarget(state, target)) return { solvable: false, keep: null, solution: null, nodes: 0 };
+  const must = required ? [...required] : [];
   let keep = null;
-  const nodes = searchCovers(state, target, (set) => { keep = set; return true; }, { maxNodes });
+  const nodes = searchCovers(state, target, (set) => {
+    if (!must.every((id) => set.has(id))) return false;
+    keep = set;
+    return true;
+  }, { maxNodes });
   if (!keep) return { solvable: false, keep: null, solution: null, nodes };
   return {
     solvable: true,
@@ -108,8 +113,8 @@ export function solve(state, target, { maxNodes = 2_000_000 } = {}) {
   };
 }
 
-export function isSolvable(state, target) {
-  return solve(state, target).solvable;
+export function isSolvable(state, target, required = null) {
+  return solve(state, target, { required }).solvable;
 }
 
 /** Todos los conjuntos de piezas a conservar que resuelven el estado (hasta `limit`). */

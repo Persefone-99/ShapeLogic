@@ -817,7 +817,6 @@ html { background: var(--bg); }
 }
 .demo-ad-card .overlay-title { margin: 2px 0 0; }
 .demo-ad-card .overlay-text { margin: 0; font-size: 13px; }
-.demo-ad-reward { margin: 4px 0 0; color: var(--text); font-size: 14px; }
 .demo-ad-bar { height: 6px; margin-top: 6px; background: rgba(170, 190, 255, 0.12); overflow: hidden; }
 .demo-ad-fill { display: block; height: 100%; background: var(--prism); transform-origin: left; animation: demo-ad-progress linear forwards; }
 .demo-ad-left { margin: 0; color: var(--muted); font: 13px var(--font-tech); letter-spacing: 0.06em; }
@@ -826,3 +825,32 @@ html { background: var(--bg); }
 /* Deshacer: botón de icono, como la pausa. */
 .undo-btn { min-width: 44px; font-size: 18px; line-height: 1; }
 .overlay-card .overlay-undo-btn { margin: 4px 6px 0 0; }
+
+/* Pieza protegida (Protección): contorno y escudo dorados durante todo el intento; acompaña
+   a la pieza al caer. Al intentar eliminarla, el escudo late un instante. */
+.board .piece.protected { --hint: var(--protect); filter: drop-shadow(0 0 7px rgba(255, 201, 77, 0.55)); }
+.piece.protected .g-edge { stroke: var(--protect); stroke-width: 2.4px; }
+.piece.protected .g-bevel { stroke: var(--protect); stroke-opacity: 0.6; }
+.shield-badge {
+  position: absolute;
+  inset: 22%;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--protect);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.12), rgba(0, 0, 0, 0.1)), rgba(9, 10, 14, 0.82);
+  border: 1px solid var(--protect);
+  box-shadow: 0 0 10px var(--protect), inset 0 0 6px rgba(255, 201, 77, 0.35);
+  pointer-events: none;
+}
+.shield-badge .icon { width: 72%; height: 72%; filter: drop-shadow(0 0 3px var(--protect)); }
+.piece.shield-pulse .shield-badge { animation: shield-pulse 0.45s ease-out; }
+@keyframes shield-pulse {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.28); box-shadow: 0 0 22px var(--protect), 0 0 6px #fff; }
+  100% { transform: scale(1); }
+}
+/* Sin animaciones: destello fijo mientras dura la pulsación. */
+.no-motion .piece.shield-pulse .shield-badge { background: rgba(255, 201, 77, 0.45); box-shadow: 0 0 22px var(--protect); }
+@media (prefers-reduced-motion: reduce) { .piece.shield-pulse .shield-badge { background: rgba(255, 201, 77, 0.45); box-shadow: 0 0 22px var(--protect); } }
