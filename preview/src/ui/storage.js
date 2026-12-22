@@ -1,14 +1,14 @@
 // Guardado del progreso en localStorage, tolerante a fallos: si el almacenamiento no
 // existe, está bloqueado o lleno, el juego sigue funcionando con el progreso en memoria.
-import { parseProgress, serializeProgress } from '../core/progress.js?v=f0314c3';
-import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=f0314c3';
-import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=f0314c3';
-import { bestAfter, levelStars, parseStars, serializeStars } from '../core/stars.js?v=f0314c3';
+import { parseProgress, serializeProgress } from '../core/progress.js?v=5249f0b';
+import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=5249f0b';
+import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=5249f0b';
+import { bestAfter, levelStars, parseStars, serializeStars } from '../core/stars.js?v=5249f0b';
 import {
   balance, creditAd, creditDaily, creditLevel, migrateWallet, parseWallet, purchase, serializeWallet, spent,
-} from '../core/fragments.js?v=f0314c3';
-import { emptyEquipped, isOwned, parseEquipped, serializeEquipped } from '../core/cosmetics.js?v=f0314c3';
-import { parseDaily, recordDaily, serializeDaily, totalFragments } from '../core/daily.js?v=f0314c3';
+} from '../core/fragments.js?v=5249f0b';
+import { emptyEquipped, isOwned, parseEquipped, serializeEquipped } from '../core/cosmetics.js?v=5249f0b';
+import { parseDaily, recordDaily, serializeDaily, totalFragments } from '../core/daily.js?v=5249f0b';
 
 /**
  * Prefijo de todas las claves de localStorage. Por defecto 'shape-logic'. Una publicación
@@ -16,14 +16,23 @@ import { parseDaily, recordDaily, serializeDaily, totalFragments } from '../core
  * lo cambia con <html data-storage="shape-logic-preview"> (tools/publish-pages.ps1 -Storage),
  * así que su progreso, partidas, ajustes y estrellas no se mezclan con los de la demo.
  * Sin documento (Web Worker de las pruebas): el prefijo por defecto.
+ * Revisión de la tienda (?shoptest=1): el prefijo lleva «-shoptest» (p. ej.
+ * shape-logic-preview-shoptest), así que su saldo, compras y progreso no tocan los reales.
  */
+export const SHOP_TEST = (() => {
+  try {
+    return Boolean(globalThis.document) && new URLSearchParams(globalThis.location?.search ?? '').get('shoptest') === '1';
+  } catch {
+    return false;
+  }
+})();
 export const STORAGE_PREFIX = (() => {
+  let base = 'shape-logic';
   try {
     const value = globalThis.document?.documentElement?.dataset?.storage ?? '';
-    return /^[a-z0-9-]+$/.test(value) ? value : 'shape-logic';
-  } catch {
-    return 'shape-logic';
-  }
+    if (/^[a-z0-9-]+$/.test(value)) base = value;
+  } catch { /* prefijo por defecto */ }
+  return SHOP_TEST ? `${base}-shoptest` : base;
 })();
 const keyOf = (name) => `${STORAGE_PREFIX}.${name}`;
 
@@ -489,6 +498,27 @@ export function createFragmentStore({ storage, key = FRAGMENTS_KEY, readOnly = f
 // ---------- Colección: equipamiento (R4.2) ----------
 
 export const COSMETICS_KEY = keyOf('cosmetics');
+
+/** Saldo inicial de la revisión de la tienda (?shoptest=1). */
+export const SHOP_TEST_FRAGMENTS = 3000;
+
+/**
+ * Revisión de la tienda (?shoptest=1): la primera vez, en su almacenamiento propio
+ * (STORAGE_PREFIX con «-shoptest»), deja los 100 niveles desbloqueados (99 superados: el 100
+ * queda disponible) y un monedero ya migrado con 3.000 Fragmentos y sin compras. El saldo
+ * inicial se registra como anuncios simulados (10 cada uno, el mismo formato del monedero),
+ * de modo que comprar, equipar, recargar y ganar Fragmentos funcionan como en el juego.
+ * Después no vuelve a sembrar: las compras y lo equipado se conservan al recargar.
+ * @returns {boolean} si ha sembrado ahora.
+ */
+export function seedShopTest(storage, { levelCount, adReward }) {
+  if (!storage || storage.getItem(FRAGMENTS_KEY) !== null) return false;
+  storage.setItem(PROGRESS_KEY, JSON.stringify({ version: 1, completed: levelCount - 1 }));
+  storage.setItem(FRAGMENTS_KEY, JSON.stringify({
+    version: 1, migrated: true, levels: {}, daily: {}, ads: SHOP_TEST_FRAGMENTS / adReward, purchases: {},
+  }));
+  return true;
+}
 
 /**
  * Material y fondo equipados. Solo se equipa lo adquirido (`owns(clave)`, del monedero); lo que

@@ -1,31 +1,31 @@
 // Controlador de la interfaz: pantallas (menú, niveles, partida, ajustes y final), progreso,
 // idioma y conexión de la lógica (Game) con el dibujo y los controles.
-import { Game, STATUS } from '../core/game.js?v=f0314c3';
+import { Game, STATUS } from '../core/game.js?v=5249f0b';
 import {
   continueLevel, emptyProgress, isCampaignComplete, isUnlocked, levelState, recordCompletion,
-} from '../core/progress.js?v=f0314c3';
-import { attachPointerInput, cellFromPoint } from './input.js?v=f0314c3';
-import { fitGrid } from './layout.js?v=f0314c3';
-import { BoardView, buildShape, colorFor, fallSchedule, renderTarget } from './renderer.js?v=f0314c3';
-import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=f0314c3';
-import { levelStars, maxStars, starsForUndos } from '../core/stars.js?v=f0314c3';
-import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=f0314c3';
-import { DAILY_LEVELS } from '../core/daily-levels.js?v=f0314c3';
-import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=f0314c3';
+} from '../core/progress.js?v=5249f0b';
+import { attachPointerInput, cellFromPoint } from './input.js?v=5249f0b';
+import { fitGrid } from './layout.js?v=5249f0b';
+import { BoardView, buildShape, colorFor, fallSchedule, renderTarget } from './renderer.js?v=5249f0b';
+import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=5249f0b';
+import { levelStars, maxStars, starsForUndos } from '../core/stars.js?v=5249f0b';
+import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=5249f0b';
+import { DAILY_LEVELS } from '../core/daily-levels.js?v=5249f0b';
+import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=5249f0b';
 import {
   createAbilityStore, createCosmeticsStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage, TIP_IDS,
-} from './storage.js?v=f0314c3';
-import { SilentAudio } from '../audio/engine.js?v=f0314c3';
-import { levelMechanics } from '../core/level.js?v=f0314c3';
-import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=f0314c3';
+} from './storage.js?v=5249f0b';
+import { SilentAudio } from '../audio/engine.js?v=5249f0b';
+import { levelMechanics } from '../core/level.js?v=5249f0b';
+import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=5249f0b';
 import {
   ABILITY_IDS, abilitiesUsableOn, addCharges, consumeCharge, devAbilities, grantInitialCharges, markIntroSeen, UNLOCK_LEVEL,
-} from '../core/abilities.js?v=f0314c3';
-import { abilityHint } from '../core/hints.js?v=f0314c3';
-import { ABILITY_ICONS, ANCHOR_ICON, colorMarkIcon, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=f0314c3';
-import { NoRewardedAds } from './ads.js?v=f0314c3';
-import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=f0314c3';
-import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=f0314c3';
+} from '../core/abilities.js?v=5249f0b';
+import { abilityHint } from '../core/hints.js?v=5249f0b';
+import { ABILITY_ICONS, ANCHOR_ICON, colorMarkIcon, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=5249f0b';
+import { NoRewardedAds } from './ads.js?v=5249f0b';
+import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=5249f0b';
+import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=5249f0b';
 
 // removeMs: desaparición de la pieza; fallCellMs: caída de una casilla (la duración crece con
 // la raíz de la distancia: caída acelerada). Una caída de 8 casillas dura unos 370 ms.

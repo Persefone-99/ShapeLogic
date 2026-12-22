@@ -6,17 +6,21 @@
 // también en modo prueba y con las habilidades disponibles desde el primero.
 // ?daily (R3.2) abre el reto diario de hoy, y ?daily=N el reto N del catálogo, en modo prueba
 // (sin necesidad de haber superado el nivel 15; los resultados solo se guardan en memoria).
-import { LEVELS } from './core/levels.js?v=f0314c3';
-import { DEMO_LEVELS } from './core/demo-levels.js?v=f0314c3';
-import { devAbilities } from './core/abilities.js?v=f0314c3';
-import { App, testLevelFromQuery } from './ui/app.js?v=f0314c3';
-import { AudioEngine } from './audio/engine.js?v=f0314c3';
-import { SimulatedRewardedAds } from './ui/ads-sim.js?v=f0314c3';
-import { keepBuildFresh } from './ui/freshness.js?v=f0314c3';
+// ?shoptest=1 (revisión de la tienda): juego normal con almacenamiento propio, que empieza con
+// 3.000 Fragmentos y los 100 niveles desbloqueados; se compra, equipa y guarda de verdad, sin
+// tocar el progreso ni el saldo reales (ver seedShopTest en ui/storage.js).
+import { LEVELS } from './core/levels.js?v=5249f0b';
+import { DEMO_LEVELS } from './core/demo-levels.js?v=5249f0b';
+import { devAbilities } from './core/abilities.js?v=5249f0b';
+import { App, testLevelFromQuery } from './ui/app.js?v=5249f0b';
+import { AudioEngine } from './audio/engine.js?v=5249f0b';
+import { SimulatedRewardedAds } from './ui/ads-sim.js?v=5249f0b';
+import { keepBuildFresh } from './ui/freshness.js?v=5249f0b';
 import {
   browserStorage, createAbilityStore, createCosmeticsStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage,
-  readSavedRewards,
-} from './ui/storage.js?v=f0314c3';
+  readSavedRewards, seedShopTest, SHOP_TEST,
+} from './ui/storage.js?v=5249f0b';
+import { AD_REWARD } from './core/fragments.js?v=5249f0b';
 
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const demoIndex = testLevelFromQuery(location.search, DEMO_LEVELS.length, 'demo');
@@ -33,6 +37,8 @@ const dailyStart = dailyTest && /^\d+$/.test(dailyParam.trim()) ? Number(dailyPa
 const testIndex = demo ? demoIndex : dailyTest ? null : testLevelFromQuery(location.search, LEVELS.length);
 const testMode = testIndex !== null || dailyTest;
 const storage = browserStorage();
+// Revisión de la tienda: siembra su almacenamiento propio la primera vez (no en modo prueba).
+if (SHOP_TEST && !testMode && !demo) seedShopTest(storage, { levelCount: LEVELS.length, adReward: AD_REWARD });
 // Las preferencias de audio e idioma no son progreso: se comparten también en modo prueba.
 const settings = createSettingsStore({ storage });
 // Fragmentos (R4.1): saldo en localStorage. En modo prueba se lee el real y nunca se escribe.
