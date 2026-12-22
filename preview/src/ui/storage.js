@@ -1,9 +1,10 @@
 // Guardado del progreso en localStorage, tolerante a fallos: si el almacenamiento no
 // existe, está bloqueado o lleno, el juego sigue funcionando con el progreso en memoria.
-import { parseProgress, serializeProgress } from '../core/progress.js?v=505f7f6';
-import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=505f7f6';
-import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=505f7f6';
-import { bestAfter, parseStars, serializeStars } from '../core/stars.js?v=505f7f6';
+import { parseProgress, serializeProgress } from '../core/progress.js?v=09a9a81';
+import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=09a9a81';
+import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=09a9a81';
+import { bestAfter, parseStars, serializeStars } from '../core/stars.js?v=09a9a81';
+import { parseDaily, recordDaily, serializeDaily, totalFragments } from '../core/daily.js?v=09a9a81';
 
 /**
  * Prefijo de todas las claves de localStorage. Por defecto 'shape-logic'. Una publicación
@@ -319,6 +320,56 @@ export function createStarsStore({ storage, key = STARS_KEY }) {
         persist();
       }
       return { previous, best: next, improved };
+    },
+  };
+}
+// ---------- Reto diario (R3.2) ----------
+
+export const DAILY_KEY = keyOf('daily');
+
+/**
+ * Resultados del reto diario por día (mejor tiempo y mejor puntuación) y registro de los
+ * Fragmentos concedidos (para R4). Datos ilegibles: copia y se empieza de cero. Si el
+ * almacenamiento falla, todo sigue en memoria durante la sesión.
+ * @param {{ storage: Storage | null, key?: string }} options
+ */
+export function createDailyStore({ storage, key = DAILY_KEY }) {
+  let text = null;
+  let available = Boolean(storage);
+  if (storage) {
+    try { text = storage.getItem(key); } catch { available = false; }
+  }
+  const parsed = parseDaily(text);
+  let state = parsed.state;
+  const issue = parsed.issue;
+  if (issue === 'dañado' && storage) {
+    try { storage.setItem(`${key}.dañado`, text); } catch { /* sin espacio: se ignora */ }
+  }
+  const persist = () => {
+    if (!storage) return false;
+    try {
+      storage.setItem(key, serializeDaily(state));
+      available = true;
+      return true;
+    } catch {
+      available = false;
+      return false;
+    }
+  };
+  return {
+    key,
+    get issue() { return issue; },
+    get available() { return available; },
+    /** Resultado guardado de un día ({ challenge, bestMs, bestStars, fragments }) o null. */
+    get(day) { return Object.hasOwn(state.days, day) ? state.days[day] : null; },
+    get fragments() { return totalFragments(state); },
+    get ledger() { return state.ledger; },
+    /** Registra un reto superado ({ day, challenge, ms, stars }). Ver core/daily.js. */
+    record(result) {
+      const out = recordDaily(state, result);
+      state = out.state;
+      persist();
+      return out;
     },
   };
 }

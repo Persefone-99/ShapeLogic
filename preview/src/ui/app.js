@@ -1,27 +1,29 @@
 // Controlador de la interfaz: pantallas (menú, niveles, partida, ajustes y final), progreso,
 // idioma y conexión de la lógica (Game) con el dibujo y los controles.
-import { Game, STATUS } from '../core/game.js?v=505f7f6';
+import { Game, STATUS } from '../core/game.js?v=09a9a81';
 import {
   continueLevel, emptyProgress, isCampaignComplete, isUnlocked, levelState, recordCompletion,
-} from '../core/progress.js?v=505f7f6';
-import { attachPointerInput, cellFromPoint } from './input.js?v=505f7f6';
-import { fitGrid } from './layout.js?v=505f7f6';
-import { BoardView, buildShape, colorFor, fallSchedule, renderTarget } from './renderer.js?v=505f7f6';
-import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=505f7f6';
-import { levelStars, maxStars, starsForUndos } from '../core/stars.js?v=505f7f6';
+} from '../core/progress.js?v=09a9a81';
+import { attachPointerInput, cellFromPoint } from './input.js?v=09a9a81';
+import { fitGrid } from './layout.js?v=09a9a81';
+import { BoardView, buildShape, colorFor, fallSchedule, renderTarget } from './renderer.js?v=09a9a81';
+import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=09a9a81';
+import { levelStars, maxStars, starsForUndos } from '../core/stars.js?v=09a9a81';
+import { DAILY_UNLOCK_LEVEL, dailyIndex, dayKey, formatTime, starsForTime } from '../core/daily.js?v=09a9a81';
+import { DAILY_LEVELS } from '../core/daily-levels.js?v=09a9a81';
 import {
-  createAbilityStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage, TIP_IDS,
-} from './storage.js?v=505f7f6';
-import { SilentAudio } from '../audio/engine.js?v=505f7f6';
-import { levelMechanics } from '../core/level.js?v=505f7f6';
-import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=505f7f6';
+  createAbilityStore, createDailyStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage, TIP_IDS,
+} from './storage.js?v=09a9a81';
+import { SilentAudio } from '../audio/engine.js?v=09a9a81';
+import { levelMechanics } from '../core/level.js?v=09a9a81';
+import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=09a9a81';
 import {
   ABILITY_IDS, abilitiesUsableOn, addCharges, consumeCharge, devAbilities, grantInitialCharges, markIntroSeen, UNLOCK_LEVEL,
-} from '../core/abilities.js?v=505f7f6';
-import { abilityHint } from '../core/hints.js?v=505f7f6';
-import { ABILITY_ICONS, ANCHOR_ICON, colorMarkIcon, linkIcon, STAR_ICON, starsRow } from './icons.js?v=505f7f6';
-import { NoRewardedAds } from './ads.js?v=505f7f6';
-import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=505f7f6';
+} from '../core/abilities.js?v=09a9a81';
+import { abilityHint } from '../core/hints.js?v=09a9a81';
+import { ABILITY_ICONS, ANCHOR_ICON, colorMarkIcon, linkIcon, STAR_ICON, starsRow } from './icons.js?v=09a9a81';
+import { NoRewardedAds } from './ads.js?v=09a9a81';
+import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=09a9a81';
 
 // removeMs: desaparición de la pieza; fallCellMs: caída de una casilla (la duración crece con
 // la raíz de la distancia: caída acelerada). Una caída de 8 casillas dura unos 370 ms.
@@ -43,6 +45,9 @@ const TEMPLATE = `
     <div class="menu-actions">
       <button class="btn btn-primary play-btn" type="button">
         <span class="play-label"></span><span class="play-sub"></span>
+      </button>
+      <button class="btn daily-btn" type="button" hidden>
+        <span class="daily-label" data-i18n="menu.daily"></span><span class="daily-sub"></span>
       </button>
       <button class="btn levels-btn" type="button" data-i18n="menu.levels"></button>
       <button class="btn settings-btn" type="button" data-i18n="menu.settings"></button>
@@ -77,6 +82,7 @@ const TEMPLATE = `
     <header class="hud">
       <button class="btn pause-btn" type="button" data-i18n-aria="game.pause" data-i18n-title="game.pauseTitle">II</button>
       <div class="level-info"><span class="level-num"></span></div>
+      <div class="daily-clock" role="timer" hidden><span class="daily-time">0:00</span>${starsRow(3, 'stars daily-goal')}</div>
       <button class="btn undo-btn" type="button" data-i18n-aria="game.undoLabel" data-i18n-title="game.undoLabel" disabled>↶<span class="ad-mark" aria-hidden="true"></span></button>
       <button class="btn restart" type="button" data-i18n="game.restart" data-i18n-aria="game.restartLabel" data-i18n-title="game.restartLabel"></button>
     </header>
@@ -101,6 +107,7 @@ const TEMPLATE = `
           <p class="overlay-stars" role="img" hidden></p>
           <p class="overlay-note" hidden></p>
           <p class="overlay-text"></p>
+          <p class="overlay-reward" hidden></p>
           <button class="btn btn-primary overlay-btn" type="button" hidden></button>
           <button class="btn overlay-undo-btn" type="button" hidden></button>
         </div>
@@ -115,6 +122,16 @@ const TEMPLATE = `
           <p class="intro-line intro-protection">${ABILITY_ICONS.protection}<span data-i18n="intro.protection"></span></p>
           <p class="overlay-text" data-i18n="intro.charges"></p>
           <button class="btn btn-primary intro-ok-btn" type="button" data-i18n="intro.ok"></button>
+        </div>
+      </div>
+      <div class="overlay daily-intro" role="dialog" data-i18n-aria="daily.title" hidden>
+        <div class="overlay-card intro-card daily-card">
+          <p class="overlay-title" data-i18n="daily.title"></p>
+          <p class="daily-date"></p>
+          <p class="overlay-text" data-i18n="daily.rules"></p>
+          <p class="daily-goals"></p>
+          <p class="daily-best" hidden></p>
+          <button class="btn btn-primary daily-start-btn" type="button" data-i18n="daily.start"></button>
         </div>
       </div>
       <div class="overlay mechanic-intro" role="dialog" hidden>
@@ -208,11 +225,17 @@ export class App {
    *   demo?: boolean,          // niveles de prueba de R2 (?demo=N): habilidades en todos los niveles
    *   tips?: ReturnType<typeof createTipsStore>,              // explicaciones de mecánicas ya vistas
    *   stars?: ReturnType<typeof createStarsStore>,            // mejor resultado de cada nivel (R3.1)
+   *   daily?: ReturnType<typeof createDailyStore>,            // resultados del reto diario (R3.2)
+   *   dailyLevels?: object[],  // catálogo del reto diario (por defecto, core/daily-levels.js)
+   *   dailyStart?: number | null, // ?daily=N: reto N del catálogo (null: el de hoy)
+   *   today?: () => string,    // día local AAAA-MM-DD (pruebas)
+   *   now?: () => number,      // reloj en ms para el cronómetro (pruebas)
    * }} options
    */
   constructor(root, {
     levels, store, games, startScreen = 'menu', startIndex = 0, testMode = false, animate = true, autoAdvanceMs = 1400,
     audio, settings, abilities, ads, demo = false, tips, stars,
+    daily, dailyLevels = DAILY_LEVELS, dailyStart = null, today = () => dayKey(), now = () => performance.now(),
   }) {
     this.root = root;
     this.levels = levels;
@@ -222,6 +245,13 @@ export class App {
     this.games = games ?? createGameStore({ storage: memoryStorage() });
     // Estrellas (R3.1): mejor resultado por nivel. Sin almacén indicado, en memoria.
     this.stars = stars ?? createStarsStore({ storage: memoryStorage() });
+    // Reto diario (R3.2): resultados por día, catálogo, día local y reloj del cronómetro.
+    this.dailyStore = daily ?? createDailyStore({ storage: memoryStorage() });
+    this.dailyLevels = dailyLevels;
+    this.today = today;
+    this.now = now;
+    this.daily = null; // reto en curso, o null en la campaña
+    this.dailyTest = testMode && startScreen === 'daily'; // ?daily: modo prueba del reto
     if (!testMode) this.#migrateSavedGames();
     this.audio = audio ?? new SilentAudio();
     this.settings = settings ?? createSettingsStore({ storage: memoryStorage() });
@@ -250,6 +280,7 @@ export class App {
     this.#grantAbilities();
 
     root.classList.add('app');
+    root.dataset.mode = 'campaign';
     root.classList.toggle('no-motion', !animate);
     root.innerHTML = TEMPLATE;
     // Fondo Prism (Canvas): se dibuja una vez por tamaño de ventana.
@@ -262,7 +293,10 @@ export class App {
       menuProgress: $('.menu-progress'), menuNotice: $('.menu-notice'),
       backBtn: $('.back-btn'), levelGrid: $('.level-grid'), levelsCount: $('.levels-count'),
       menuStars: $('.menu-stars'), levelsStars: $('.levels-stars'), finalStars: $('.final-stars'),
-      overlayStars: $('.overlay-stars'), overlayNote: $('.overlay-note'),
+      overlayStars: $('.overlay-stars'), overlayNote: $('.overlay-note'), overlayReward: $('.overlay-reward'),
+      dailyBtn: $('.daily-btn'), dailySub: $('.daily-sub'), dailyClock: $('.daily-clock'), dailyTime: $('.daily-time'),
+      dailyIntro: $('.daily-intro'), dailyDate: $('.daily-date'), dailyGoals: $('.daily-goals'), dailyBest: $('.daily-best'),
+      dailyStartBtn: $('.daily-start-btn'),
       pauseBtn: $('.pause-btn'), levelInfo: $('.level-info'), levelNum: $('.level-num'), levelName: $('.level-name'),
       banner: $('.level-banner'), bannerNum: $('.level-banner-num'), restart: $('.restart'), undo: $('.undo-btn'), overlayUndo: $('.overlay-undo-btn'),
       testNotice: $('.test-notice'),
@@ -286,6 +320,8 @@ export class App {
     const on = (el, fn) => el.addEventListener('click', fn);
     on(this.els.playBtn, () => this.startLevel(continueLevel(this.progress, this.levels.length) - 1));
     on(this.els.levelsBtn, () => this.openLevels());
+    on(this.els.dailyBtn, () => this.openDaily());
+    on(this.els.dailyStartBtn, () => this.startDaily());
     on(this.els.backBtn, () => this.openMenu());
     on(this.els.levelGrid, (e) => {
       const btn = e.target.closest('.level-btn');
@@ -293,7 +329,8 @@ export class App {
     });
     on(this.els.restart, () => this.requestRestart());
     on(this.els.undo, () => this.requestUndo());
-    on(this.els.overlayUndo, () => this.requestUndo());
+    // Botón secundario del mensaje: deshacer (campaña) o volver al menú (reto diario).
+    on(this.els.overlayUndo, () => (this.overlaySecondary ? this.overlaySecondary() : this.requestUndo()));
     on(this.els.overlayBtn, () => this.overlayAction?.());
     on(this.els.pauseBtn, () => this.pause());
     on(this.els.resumeBtn, () => this.resume());
@@ -324,7 +361,7 @@ export class App {
     this.onGesture = () => this.audio.unlock();
     this.gestureEvents = ['pointerdown', 'pointerup', 'touchend', 'keydown', 'click'];
     for (const type of this.gestureEvents) doc.addEventListener(type, this.onGesture, { capture: true, passive: true });
-    this.onVisibility = () => this.audio.setHidden(doc.visibilityState === 'hidden');
+    this.onVisibility = () => this.setPageHidden(doc.visibilityState === 'hidden');
     doc.addEventListener('visibilitychange', this.onVisibility);
     // Sonido de los botones de la interfaz (los del tablero tienen los suyos). Las habilidades
     // suenan en useAbility: con su sonido propio si muestran una pista y con el clic si no.
@@ -351,11 +388,13 @@ export class App {
     this.resizeObserver.observe(this.els.boardFit);
 
     this.els.testNotice.hidden = !testMode;
-    if (startScreen !== 'game' || !this.startLevel(startIndex)) this.openMenu();
+    if (startScreen === 'daily') {
+      if (!this.openDaily(dailyStart)) this.openMenu();
+    } else if (startScreen !== 'game' || !this.startLevel(startIndex)) this.openMenu();
   }
 
   get level() {
-    return this.levels[this.index];
+    return this.daily ? this.daily.level : this.levels[this.index];
   }
 
   /** Texto de la interfaz en el idioma actual. */
@@ -407,13 +446,14 @@ export class App {
       btn.setAttribute('aria-checked', String(btn.dataset.lang === this.lang));
     }
     this.#renderAudioToggles();
-    this.els.testNotice.textContent = this.t(this.demo ? 'notice.demo' : 'notice.test');
+    this.els.testNotice.textContent = this.t(this.demo ? 'notice.demo' : this.dailyTest ? 'notice.dailyTest' : 'notice.test');
     this.#renderMenu();
     this.#renderLevelLabels();
     this.#renderFinal();
     if (this.level) this.#renderLevelInfo();
     if (this.overlayKeys) this.#renderOverlay();
     if (this.level) this.#renderAbilities();
+    if (this.daily) this.#renderDailyIntro();
     if (this.messageKeys) this.#renderMessage();
   }
 
@@ -435,6 +475,13 @@ export class App {
     } else {
       this.openMenu();
     }
+  }
+
+  /** Pestaña o aplicación oculta o visible otra vez (visibilitychange). */
+  setPageHidden(hidden) {
+    this.audio.setHidden(hidden);
+    // Reto diario: al ocultarse, se pausa (y el cronómetro se detiene).
+    if (hidden && this.daily?.since != null) this.pause();
   }
 
   // ---------- Pantallas ----------
@@ -475,6 +522,7 @@ export class App {
     this.#hideBanner();
     this.els.intro.hidden = true;
     this.#hideTip();
+    this.#endDaily();
   }
 
   openMenu() {
@@ -494,6 +542,7 @@ export class App {
       ? this.t('menu.complete', { total })
       : this.t('menu.progress', { done: this.progress.completed, total });
     this.#renderStarsTotal(this.els.menuStars);
+    this.#renderDailyButton();
     const notice = this.#notice();
     this.els.menuNotice.textContent = notice ? this.t(notice) : '';
     this.els.menuNotice.hidden = !notice;
@@ -616,7 +665,7 @@ export class App {
 
   /** ¿Se pueden usar las habilidades en el nivel actual? (desbloqueadas y desde el nivel 16) */
   #abilitiesAvailable() {
-    return Boolean(this.level) && (this.demo || abilitiesUsableOn(this.index + 1)) && this.abilities.granted;
+    return Boolean(this.level) && !this.daily && (this.demo || abilitiesUsableOn(this.index + 1)) && this.abilities.granted;
   }
 
   #renderAbilities() {
@@ -787,7 +836,7 @@ export class App {
    */
   #maybeShowTip() {
     this.tipShown = null;
-    const next = this.game.status === STATUS.PLAYING && this.els.intro.hidden
+    const next = this.game.status === STATUS.PLAYING && this.els.intro.hidden && !this.daily
       ? levelMechanics(this.level).find((id) => !this.tips.has(id)) : undefined;
     this.els.tip.hidden = !next;
     if (!next) return;
@@ -821,6 +870,7 @@ export class App {
     this.paused = true;
     this.audio.setPaused(true);
     this.root.dataset.paused = 'true';
+    if (this.daily) this.#stopClock();
     this.els.pauseModal.hidden = false;
     this.els.resumeBtn.focus({ preventScroll: true });
   }
@@ -830,6 +880,7 @@ export class App {
     this.audio.setPaused(false);
     this.root.dataset.paused = 'false';
     this.els.pauseModal.hidden = true;
+    if (this.daily?.started && !this.daily.finished && this.game.status === STATUS.PLAYING) this.#startClock();
   }
 
   // ---------- Partida ----------
@@ -849,6 +900,15 @@ export class App {
 
   /** Encabezado: solo «Nivel N/75». El nombre aparece en el rótulo de entrada y en la etiqueta accesible. */
   #renderLevelInfo() {
+    if (this.daily) {
+      const title = this.t('daily.title');
+      const date = this.#dailyDate();
+      this.els.levelNum.textContent = title;
+      this.els.levelName.textContent = date;
+      this.els.levelInfo.setAttribute('aria-label', `${title} · ${date}`);
+      this.els.levelInfo.title = date;
+      return;
+    }
     const num = this.t(this.demo ? 'demo.of' : 'level.of', { n: this.index + 1, total: this.levels.length });
     const name = levelName(this.level, this.lang);
     this.els.levelNum.textContent = num;
@@ -905,9 +965,11 @@ export class App {
    */
   restart() {
     this.game.restart();
-    this.games.set(this.level.id, null);
+    if (!this.daily) this.games.set(this.level.id, null);
     this.view.setup(this.level);
     this.#reset();
+    // Reto diario: cada reinicio es un intento nuevo y el cronómetro vuelve a 0 (si ya había empezado).
+    if (this.daily?.started) this.#resetClock(true);
   }
 
   #reset() {
@@ -918,7 +980,7 @@ export class App {
     this.#renderProtection();
     this.setBusy(false);
     this.setStatus(this.game.status);
-    this.root.dataset.level = String(this.index + 1);
+    this.root.dataset.level = this.daily ? 'daily' : String(this.index + 1);
     this.#clearHint();
     this.#renderAbilities();
     this.#maybeShowIntro();
@@ -952,7 +1014,7 @@ export class App {
   // ---------- Reiniciar (gratuito) y deshacer (con anuncio recompensado) — D-28 ----------
 
   #canUndo() {
-    return this.screen === 'game' && !this.busy && Boolean(this.game?.history.length) && this.game.status !== STATUS.WON;
+    return this.screen === 'game' && !this.daily && !this.busy && Boolean(this.game?.history.length) && this.game.status !== STATUS.WON;
   }
 
   #renderUndo() {
@@ -1011,6 +1073,7 @@ export class App {
   async handleTap(point) {
     // Durante la caída o la pausa se ignoran los toques.
     if (this.busy || this.paused || this.screen !== 'game' || this.game.status !== STATUS.PLAYING) return;
+    if (this.daily && !this.daily.started) return; // el tablero está oculto hasta «Empezar»
     const id = this.pieceAtPoint(point);
     if (!id) return;
     // Pieza fija (R2): no se elimina; late el ancla y un mensaje breve lo explica.
@@ -1059,6 +1122,13 @@ export class App {
    * cierra la partida guardada; si no, se guarda la partida incompleta (también en derrota).
    */
   #persist(status) {
+    // Reto diario: sin partida guardada ni estrellas de la campaña; al ganar, el tiempo se
+    // mide en el toque final (no espera a la animación).
+    if (this.daily) {
+      if (status === STATUS.WON) this.#finishDaily();
+      else if (status === STATUS.LOST) this.#stopClock();
+      return;
+    }
     if (status === STATUS.WON) {
       // Estrellas del intento (R3.1): según las veces que se ha deshecho. Se guarda el mejor
       // resultado; el anterior cuenta con el mínimo de 1 de los niveles ya superados.
@@ -1086,6 +1156,7 @@ export class App {
     this.view.setProtected([]); // al completar el nivel, la protección desaparece
     this.view.celebrate();
     this.audio.play('win', { game: true });
+    if (this.daily) return this.#onDailyWin();
     const last = this.index === this.levels.length - 1;
     // Al desbloquear las habilidades, el mensaje lo dice sin retrasar el paso al siguiente nivel.
     const text = last ? '' : this.justUnlocked ? 'win.unlocked' : 'win.next';
@@ -1105,32 +1176,44 @@ export class App {
 
   onLose({ silent = false } = {}) {
     if (!silent) this.audio.play('lose', { game: true });
+    // Reto diario: reintentar (gratis) o volver al menú; sin deshacer.
+    if (this.daily) {
+      this.showOverlay({ title: 'lose.title', text: 'lose.text', button: 'lose.retry', undo: 'daily.menu' }, () => this.requestRestart(), () => this.openMenu());
+      return;
+    }
     // Reintentar (gratuito) es la acción principal; deshacer con anuncio, la secundaria.
     this.showOverlay({ title: 'lose.title', text: 'lose.text', button: 'lose.retry', undo: 'lose.undo' }, () => this.requestRestart());
   }
 
   /** Muestra el mensaje del tablero. Se guardan las claves de texto para traducirlo al cambiar de idioma. */
-  showOverlay({ title, text = '', button = '', undo = '', stars = 0, note = '', best = 0 }, action = null) {
-    this.overlayKeys = { title, text, button, undo, stars, note, best };
+  showOverlay({ title, text = '', button = '', undo = '', stars = 0, note = '', best = 0, showStars = false, params = {}, reward = 0 }, action = null, secondary = null) {
+    this.overlayKeys = { title, text, button, undo, stars, note, best, showStars, params, reward };
     this.overlayAction = action;
+    this.overlaySecondary = secondary;
     // Las estrellas se dibujan al mostrar el mensaje (su entrada escalonada solo se ve entonces).
-    this.els.overlayStars.innerHTML = stars ? starsRow(stars, 'stars win-stars') : '';
+    this.els.overlayStars.innerHTML = stars || showStars ? starsRow(stars, 'stars win-stars') : '';
     this.els.overlayStars.dataset.stars = String(stars);
     this.#renderOverlay();
     this.els.overlay.hidden = false;
   }
 
   #renderOverlay() {
-    const { title, text, button, undo, stars, note, best } = this.overlayKeys;
-    // Estrellas del intento (solo al ganar).
-    this.els.overlayStars.hidden = !stars;
-    if (stars) this.els.overlayStars.setAttribute('aria-label', this.t('stars.of', { n: stars }));
-    this.els.overlayNote.textContent = note ? this.t(note, { n: best }) : '';
+    const { title, text, button, undo, stars, note, best, showStars, params, reward } = this.overlayKeys;
+    // Tiempos (claves …Ms) con el formato del idioma: «0:24,3» o «0:24.3».
+    const p = { n: best };
+    for (const [k, v] of Object.entries(params)) p[k.endsWith('Ms') ? k.slice(0, -2) : k] = k.endsWith('Ms') ? this.#time(v, true) : v;
+    // Estrellas del intento (al ganar; en el reto diario también 0, fuera de tiempo).
+    const starsShown = Boolean(stars) || showStars;
+    this.els.overlayStars.hidden = !starsShown;
+    if (starsShown) this.els.overlayStars.setAttribute('aria-label', this.t('stars.of', { n: stars }));
+    this.els.overlayNote.textContent = note ? this.t(note, p) : '';
     this.els.overlayNote.hidden = !note;
+    this.els.overlayReward.textContent = reward ? this.t('daily.reward', { n: reward }) : '';
+    this.els.overlayReward.hidden = !reward;
     this.els.overlayUndo.textContent = undo ? this.t(undo) : '';
     this.els.overlayUndo.hidden = !undo;
     this.els.overlayTitle.textContent = this.t(title);
-    this.els.overlayText.textContent = text ? this.t(text) : '';
+    this.els.overlayText.textContent = text ? this.t(text, p) : '';
     this.els.overlayText.hidden = !text;
     this.els.overlayBtn.textContent = button ? this.t(button) : '';
     this.els.overlayBtn.hidden = !button;
@@ -1139,7 +1222,167 @@ export class App {
   hideOverlay() {
     this.els.overlay.hidden = true;
     this.overlayAction = null;
+    this.overlaySecondary = null;
     this.overlayKeys = null;
+  }
+
+  // ---------- Reto diario contrarreloj (R3.2) ----------
+
+  /** Se accede tras superar el nivel 15 (en modo prueba, siempre). */
+  #dailyUnlocked() {
+    return this.testMode || this.progress.completed >= DAILY_UNLOCK_LEVEL;
+  }
+
+  #time(ms, tenths = false) {
+    return formatTime(ms, { tenths, decimal: this.lang === 'en' ? '.' : ',' });
+  }
+
+  #dailyDate() {
+    const [y, m, d] = this.daily.day.split('-').map(Number);
+    return new Intl.DateTimeFormat(this.lang, { day: 'numeric', month: 'long' }).format(new Date(y, m - 1, d));
+  }
+
+  /** Botón del menú: bloqueado hasta el nivel 15; si no, el resultado de hoy o «nuevo reto». */
+  #renderDailyButton() {
+    const btn = this.els.dailyBtn;
+    btn.hidden = this.demo;
+    if (this.demo) return;
+    const unlocked = this.#dailyUnlocked();
+    const today = unlocked ? this.dailyStore.get(this.today()) : null;
+    btn.disabled = !unlocked;
+    btn.classList.toggle('is-locked', !unlocked);
+    btn.dataset.state = !unlocked ? 'locked' : today ? 'done' : 'new';
+    const sub = !unlocked ? this.t('daily.locked', { n: DAILY_UNLOCK_LEVEL })
+      : !today ? this.t('daily.new')
+        : today.bestStars ? this.t('daily.today', { stars: today.bestStars, time: this.#time(today.bestMs) })
+          : this.t('daily.todaySolved', { time: this.#time(today.bestMs) });
+    this.els.dailySub.textContent = sub;
+    btn.setAttribute('aria-label', `${this.t('menu.daily')} · ${sub}`);
+  }
+
+  /**
+   * Abre el reto del día (o el reto `index` del catálogo, en modo prueba). El tablero queda
+   * oculto hasta pulsar «Empezar», que pone en marcha el cronómetro.
+   */
+  openDaily(index = null) {
+    if (this.demo || !this.#dailyUnlocked() || !this.dailyLevels.length) return false;
+    const day = this.today();
+    const i = Number.isInteger(index) && index >= 0 && index < this.dailyLevels.length ? index : dailyIndex(day, this.dailyLevels.length);
+    this.#leaveGame();
+    const level = this.dailyLevels[i];
+    this.daily = { day, level, times: level.times, base: 0, since: null, started: false, finished: false };
+    this.root.dataset.mode = 'daily';
+    this.root.dataset.daily = 'ready';
+    this.root.dataset.dailyChallenge = level.id;
+    this.game = new Game(level);
+    this.root.dataset.resumed = 'false';
+    this.#renderLevelInfo();
+    renderTarget(this.els.target, level);
+    this.view.setup(level);
+    this.#reset();
+    this.els.dailyClock.hidden = false;
+    this.#renderClock();
+    this.#renderDailyIntro();
+    this.els.dailyIntro.hidden = false;
+    this.showScreen('game');
+    this.els.dailyStartBtn.focus({ preventScroll: true });
+    this.clockTimer = setInterval(() => this.#renderClock(), 200);
+    return true;
+  }
+
+  /** «Empezar»: muestra el tablero y pone en marcha el cronómetro. */
+  startDaily() {
+    if (!this.daily || this.daily.started) return false;
+    this.els.dailyIntro.hidden = true;
+    this.#resetClock(true);
+    return true;
+  }
+
+  #renderDailyIntro() {
+    if (!this.daily) return;
+    const [t3, t2, t1] = this.daily.times.map((s) => this.#time(s * 1000));
+    this.els.dailyDate.textContent = this.#dailyDate();
+    this.els.dailyGoals.textContent = this.t('daily.goals', { t3, t2, t1 });
+    const best = this.dailyStore.get(this.daily.day);
+    this.els.dailyBest.hidden = !best;
+    if (best) this.els.dailyBest.textContent = this.t('daily.best', { time: this.#time(best.bestMs, true), stars: best.bestStars });
+  }
+
+  #elapsed() {
+    const d = this.daily;
+    return d.base + (d.since !== null ? this.now() - d.since : 0);
+  }
+
+  #startClock() {
+    if (this.daily && this.daily.since === null) this.daily.since = this.now();
+    this.root.dataset.daily = 'running';
+    this.#renderClock();
+  }
+
+  #stopClock() {
+    const d = this.daily;
+    if (!d) return;
+    if (d.since !== null) { d.base = this.#elapsed(); d.since = null; }
+    this.#renderClock();
+  }
+
+  /** Intento nuevo: cronómetro a 0 y, si `run`, en marcha. */
+  #resetClock(run) {
+    const d = this.daily;
+    d.base = 0;
+    d.since = null;
+    d.finished = false;
+    d.started = d.started || run;
+    if (run) this.#startClock();
+    else this.#renderClock();
+  }
+
+  /** Cronómetro del encabezado y las estrellas que aún se pueden conseguir. */
+  #renderClock() {
+    if (!this.daily) return;
+    const ms = this.#elapsed();
+    this.els.dailyTime.textContent = this.#time(ms);
+    const reachable = starsForTime(ms, this.daily.times);
+    const stars = this.els.dailyClock.querySelectorAll('.star');
+    stars.forEach((s, i) => s.classList.toggle('is-on', i < reachable));
+    this.els.dailyClock.dataset.stars = String(reachable);
+    this.els.dailyClock.setAttribute('aria-label', this.t('daily.timerLabel', { time: this.#time(ms) }));
+  }
+
+  /** Reto superado: tiempo, estrellas, mejor resultado del día y Fragmentos (sin duplicar). */
+  #finishDaily() {
+    this.#stopClock();
+    const d = this.daily;
+    d.finished = true;
+    this.root.dataset.daily = 'done';
+    const ms = Math.round(d.base);
+    const stars = starsForTime(ms, d.times);
+    const out = this.dailyStore.record({ day: d.day, challenge: d.level.id, ms, stars });
+    this.lastDaily = { ms, stars, ...out };
+  }
+
+  #onDailyWin() {
+    const { ms, stars, entry, previous, newBestTime, reward } = this.lastDaily;
+    this.lastDaily = null;
+    const note = !stars ? 'daily.slow' : previous && newBestTime ? 'daily.record' : previous ? 'daily.bestToday' : '';
+    this.showOverlay({
+      title: 'daily.winTitle', text: 'daily.time', stars, showStars: true, note, reward,
+      params: { timeMs: ms, bestMs: entry.bestMs }, button: 'daily.retry', undo: 'daily.menu',
+    }, () => this.requestRestart(), () => this.openMenu());
+  }
+
+  /** Fin del modo diario (al salir de la partida): vuelve el modo campaña. */
+  #endDaily() {
+    clearInterval(this.clockTimer);
+    if (!this.daily) return;
+    this.daily = null;
+    this.root.dataset.mode = 'campaign';
+    delete this.root.dataset.daily;
+    delete this.root.dataset.dailyChallenge;
+    if (this.els) {
+      this.els.dailyClock.hidden = true;
+      this.els.dailyIntro.hidden = true;
+    }
   }
 
   destroy() {
@@ -1147,6 +1390,7 @@ export class App {
     clearTimeout(this.timer);
     clearTimeout(this.messageTimer);
     clearTimeout(this.bannerTimer);
+    clearInterval(this.clockTimer);
     this.detachInput();
     this.detachBackdrop();
     this.resizeObserver.disconnect();

@@ -1073,3 +1073,65 @@ html { background: var(--bg); }
   .win-stars .star { width: 26px; height: 26px; }
   .stars-rule { font-size: 11px; letter-spacing: -0.01em; }
 }
+
+/* ---------- Reto diario contrarreloj (R3.2) ----------
+   Acento ámbar (el del tiempo y las estrellas) sobre el cristal de los botones. */
+.daily-btn { display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.menu-actions .daily-btn:not(:disabled) {
+  border: 1px solid transparent;
+  background:
+    var(--glass-sheen) padding-box,
+    linear-gradient(160deg, rgba(255, 201, 77, 0.16), rgba(255, 201, 77, 0.02)) padding-box,
+    linear-gradient(rgba(14, 17, 32, 0.92), rgba(14, 17, 32, 0.92)) padding-box,
+    linear-gradient(100deg, var(--protect), #ff9f5a 55%, var(--magenta)) border-box;
+  box-shadow: 0 0 14px rgba(255, 201, 77, 0.18), 0 6px 16px rgba(0, 0, 0, 0.3);
+}
+.daily-label { color: #ffe08a; }
+.daily-sub { font-family: var(--font-ui); font-size: 12px; font-weight: 400; letter-spacing: 0.04em; text-transform: none; color: #a9b4d6; }
+.daily-btn:disabled { cursor: not-allowed; border-style: dashed; box-shadow: none; }
+.daily-btn:disabled .daily-label { color: rgba(220, 228, 255, 0.5); }
+
+/* Encabezado del reto: cronómetro y las estrellas que aún se pueden conseguir. */
+.daily-clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 10px;
+  border: 1px solid rgba(255, 201, 77, 0.45);
+  background: rgba(14, 17, 32, 0.84);
+  box-shadow: 0 0 12px rgba(255, 201, 77, 0.18);
+  font-family: var(--font-tech);
+  font-size: 17px;
+  font-variant-numeric: tabular-nums;
+  color: #ffe08a;
+}
+.daily-clock[hidden] { display: none; }
+.daily-clock[data-stars="0"] { color: #ffb4aa; border-color: rgba(255, 122, 107, 0.5); box-shadow: none; }
+.daily-time { min-width: 3.1em; text-align: right; }
+.daily-goal { gap: 1px; }
+.daily-goal .star { width: 11px; height: 11px; }
+/* Sin deshacer en el reto diario. */
+.app[data-mode="daily"] .undo-btn { display: none; }
+/* Tablero y figura ocultos hasta «Empezar» y durante la pausa (el cronómetro se detiene). */
+.app[data-mode="daily"][data-daily="ready"] .board,
+.app[data-mode="daily"][data-daily="ready"] .target,
+.app[data-mode="daily"][data-paused="true"] .board,
+.app[data-mode="daily"][data-paused="true"] .target { visibility: hidden; }
+
+.daily-card { max-width: min(92%, 340px); }
+.daily-card .overlay-title { color: #ffe08a; text-shadow: 0 0 12px rgba(255, 201, 77, 0.4); }
+.daily-date { margin: -2px 0 10px; font-family: var(--font-tech); font-size: 13px; letter-spacing: 0.08em; color: var(--muted); }
+.daily-goals { margin: 0 0 10px; font-family: var(--font-tech); font-size: 13px; color: #ffe08a; }
+.daily-best { margin: 0 0 12px; font-size: 13px; color: var(--text); }
+.overlay-reward {
+  margin: 0 0 10px;
+  font-family: var(--font-tech);
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  color: #c8b6ff;
+  text-shadow: 0 0 10px rgba(167, 139, 255, 0.45);
+}
+@media (max-width: 360px) {
+  .daily-clock { font-size: 15px; padding: 5px 7px; gap: 4px; }
+  .daily-goal .star { width: 9px; height: 9px; }
+}

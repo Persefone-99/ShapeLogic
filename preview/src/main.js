@@ -4,23 +4,28 @@
 // (no desbloquea niveles ni modifica el progreso, las partidas ni las cargas reales).
 // ?demo=N (R2) abre el nivel de prueba N de las mecánicas especiales (src/core/demo-levels.js),
 // también en modo prueba y con las habilidades disponibles desde el primero.
-import { LEVELS } from './core/levels.js?v=505f7f6';
-import { DEMO_LEVELS } from './core/demo-levels.js?v=505f7f6';
-import { devAbilities } from './core/abilities.js?v=505f7f6';
-import { App, testLevelFromQuery } from './ui/app.js?v=505f7f6';
-import { AudioEngine } from './audio/engine.js?v=505f7f6';
-import { SimulatedRewardedAds } from './ui/ads-sim.js?v=505f7f6';
-import { keepBuildFresh } from './ui/freshness.js?v=505f7f6';
+// ?daily (R3.2) abre el reto diario de hoy, y ?daily=N el reto N del catálogo, en modo prueba
+// (sin necesidad de haber superado el nivel 15; los resultados solo se guardan en memoria).
+import { LEVELS } from './core/levels.js?v=09a9a81';
+import { DEMO_LEVELS } from './core/demo-levels.js?v=09a9a81';
+import { devAbilities } from './core/abilities.js?v=09a9a81';
+import { App, testLevelFromQuery } from './ui/app.js?v=09a9a81';
+import { AudioEngine } from './audio/engine.js?v=09a9a81';
+import { SimulatedRewardedAds } from './ui/ads-sim.js?v=09a9a81';
+import { keepBuildFresh } from './ui/freshness.js?v=09a9a81';
 import {
-  browserStorage, createAbilityStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage,
-} from './ui/storage.js?v=505f7f6';
+  browserStorage, createAbilityStore, createDailyStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage,
+} from './ui/storage.js?v=09a9a81';
 
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const demoIndex = testLevelFromQuery(location.search, DEMO_LEVELS.length, 'demo');
 const demo = demoIndex !== null;
 const levels = demo ? DEMO_LEVELS : LEVELS;
-const testIndex = demo ? demoIndex : testLevelFromQuery(location.search, LEVELS.length);
-const testMode = testIndex !== null;
+const dailyParam = demo ? null : new URLSearchParams(location.search).get('daily');
+const dailyTest = dailyParam !== null;
+const dailyStart = dailyTest && /^\d+$/.test(dailyParam.trim()) ? Number(dailyParam) - 1 : null;
+const testIndex = demo ? demoIndex : dailyTest ? null : testLevelFromQuery(location.search, LEVELS.length);
+const testMode = testIndex !== null || dailyTest;
 const storage = browserStorage();
 // Las preferencias de audio e idioma no son progreso: se comparten también en modo prueba.
 const settings = createSettingsStore({ storage });
@@ -39,10 +44,13 @@ window.shapeLogic = new App(document.getElementById('app'), {
   tips: createTipsStore({ storage: testMode ? null : storage }),
   // Estrellas (R3.1): mejor resultado por nivel; en modo prueba, en memoria (aisladas de las reales).
   stars: createStarsStore({ storage: testMode ? null : storage }),
+  // Reto diario (R3.2): mejor tiempo y puntuación por día y Fragmentos registrados (para R4).
+  daily: createDailyStore({ storage: testMode ? null : storage }),
+  dailyStart,
   // Demostración: anuncios recompensados SIMULADOS (reiniciar, deshacer y recargar habilidades).
   // Para la integración real de Monou basta con sustituir este objeto (mismo contrato que ui/ads.js).
   ads: new SimulatedRewardedAds({ container: document.getElementById('app') }),
-  startScreen: testMode ? 'game' : 'menu',
+  startScreen: dailyTest ? 'daily' : testMode ? 'game' : 'menu',
   startIndex: testIndex ?? 0,
   testMode,
   demo,
