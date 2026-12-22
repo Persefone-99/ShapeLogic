@@ -1,0 +1,56 @@
+// Punto de entrada: crea la aplicación con la campaña, el progreso, las partidas guardadas,
+// las habilidades y el audio (música y efectos sintetizados con Web Audio, sin archivos).
+// Parámetro de desarrollo: ?level=N abre directamente el nivel N en modo prueba
+// (no desbloquea niveles ni modifica el progreso, las partidas ni las cargas reales).
+// ?demo=N (R2) abre el nivel de prueba N de las mecánicas especiales (src/core/demo-levels.js),
+// también en modo prueba y con las habilidades disponibles desde el primero.
+import { LEVELS } from './core/levels.js?v=505f7f6';
+import { DEMO_LEVELS } from './core/demo-levels.js?v=505f7f6';
+import { devAbilities } from './core/abilities.js?v=505f7f6';
+import { App, testLevelFromQuery } from './ui/app.js?v=505f7f6';
+import { AudioEngine } from './audio/engine.js?v=505f7f6';
+import { SimulatedRewardedAds } from './ui/ads-sim.js?v=505f7f6';
+import { keepBuildFresh } from './ui/freshness.js?v=505f7f6';
+import {
+  browserStorage, createAbilityStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage,
+} from './ui/storage.js?v=505f7f6';
+
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+const demoIndex = testLevelFromQuery(location.search, DEMO_LEVELS.length, 'demo');
+const demo = demoIndex !== null;
+const levels = demo ? DEMO_LEVELS : LEVELS;
+const testIndex = demo ? demoIndex : testLevelFromQuery(location.search, LEVELS.length);
+const testMode = testIndex !== null;
+const storage = browserStorage();
+// Las preferencias de audio e idioma no son progreso: se comparten también en modo prueba.
+const settings = createSettingsStore({ storage });
+
+window.shapeLogic = new App(document.getElementById('app'), {
+  levels,
+  // Niveles de prueba: progreso propio en memoria (el real no se lee ni se escribe).
+  store: demo ? createProgressStore({ storage: memoryStorage(), levelCount: levels.length })
+    : createProgressStore({ storage, levelCount: LEVELS.length, readOnly: testMode }),
+  // En modo prueba las partidas viven solo en memoria: aisladas de las reales.
+  games: createGameStore({ storage: testMode ? null : storage }),
+  // Cargas de las habilidades: en modo prueba, en memoria y con recargas de desarrollo
+  // directas (sin simular anuncios); en modo normal, en localStorage y sin recargas hasta M5.
+  abilities: testMode ? createAbilityStore({ storage: null, initial: devAbilities() }) : createAbilityStore({ storage }),
+  // Explicaciones de las mecánicas (R2.2): en modo prueba, en memoria (se ven al abrir el nivel).
+  tips: createTipsStore({ storage: testMode ? null : storage }),
+  // Estrellas (R3.1): mejor resultado por nivel; en modo prueba, en memoria (aisladas de las reales).
+  stars: createStarsStore({ storage: testMode ? null : storage }),
+  // Demostración: anuncios recompensados SIMULADOS (reiniciar, deshacer y recargar habilidades).
+  // Para la integración real de Monou basta con sustituir este objeto (mismo contrato que ui/ads.js).
+  ads: new SimulatedRewardedAds({ container: document.getElementById('app') }),
+  startScreen: testMode ? 'game' : 'menu',
+  startIndex: testIndex ?? 0,
+  testMode,
+  demo,
+  animate: !reducedMotion,
+  settings,
+  // El contexto de audio no se crea hasta la primera interacción del jugador.
+  audio: new AudioEngine(settings.get()),
+});
+document.documentElement.dataset.ready = 'true';
+// Publicación: si esta copia (caché o pestaña restaurada) no es la última versión, recarga.
+if (!testMode) keepBuildFresh();

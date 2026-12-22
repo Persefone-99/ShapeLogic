@@ -1,0 +1,324 @@
+// Guardado del progreso en localStorage, tolerante a fallos: si el almacenamiento no
+// existe, está bloqueado o lleno, el juego sigue funcionando con el progreso en memoria.
+import { parseProgress, serializeProgress } from '../core/progress.js?v=505f7f6';
+import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=505f7f6';
+import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=505f7f6';
+import { bestAfter, parseStars, serializeStars } from '../core/stars.js?v=505f7f6';
+
+/**
+ * Prefijo de todas las claves de localStorage. Por defecto 'shape-logic'. Una publicación
+ * aparte en el mismo origen (la versión de revisión de GitHub Pages, /ShapeLogic/preview/)
+ * lo cambia con <html data-storage="shape-logic-preview"> (tools/publish-pages.ps1 -Storage),
+ * así que su progreso, partidas, ajustes y estrellas no se mezclan con los de la demo.
+ * Sin documento (Web Worker de las pruebas): el prefijo por defecto.
+ */
+export const STORAGE_PREFIX = (() => {
+  try {
+    const value = globalThis.document?.documentElement?.dataset?.storage ?? '';
+    return /^[a-z0-9-]+$/.test(value) ? value : 'shape-logic';
+  } catch {
+    return 'shape-logic';
+  }
+})();
+const keyOf = (name) => `${STORAGE_PREFIX}.${name}`;
+
+export const PROGRESS_KEY = keyOf('progress');
+
+/** localStorage del navegador, o null si no se puede usar (p. ej. bloqueado por privacidad). */
+export function browserStorage() {
+  try {
+    const storage = window.localStorage;
+    const probe = `${PROGRESS_KEY}.probe`;
+    storage.setItem(probe, '1');
+    storage.removeItem(probe);
+    return storage;
+  } catch {
+    return null;
+  }
+}
+
+/** Almacenamiento en memoria con la misma interfaz (pruebas y respaldo). */
+export function memoryStorage(initial = {}) {
+  const data = new Map(Object.entries(initial));
+  return {
+    getItem: (k) => (data.has(k) ? data.get(k) : null),
+    setItem: (k, v) => { data.set(k, String(v)); },
+    removeItem: (k) => { data.delete(k); },
+  };
+}
+
+/**
+ * @param {{ storage: Storage | null, levelCount: number, key?: string, readOnly?: boolean }} options
+ *   readOnly: lee el progreso pero nunca lo escribe (modo de prueba con ?level=N).
+ */
+export function createProgressStore({ storage, levelCount, key = PROGRESS_KEY, readOnly = false }) {
+  let available = Boolean(storage);
+  return {
+    get available() { return available; },
+    readOnly,
+    key,
+
+    /** @returns {{ progress: { completed: number }, issue: null | 'dañado' | 'ajustado' | 'sin acceso' }} */
+    load() {
+      if (!storage) return { ...parseProgress(null, levelCount), issue: 'sin acceso' };
+      let text;
+      try {
+        text = storage.getItem(key);
+      } catch {
+        available = false;
+        return { ...parseProgress(null, levelCount), issue: 'sin acceso' };
+      }
+      const result = parseProgress(text, levelCount);
+      if (result.issue === 'dañado' && !readOnly) {
+        // Se conserva una copia de lo ilegible antes de que se sobrescriba.
+        try { storage.setItem(`${key}.dañado`, text); } catch { /* sin espacio: se ignora */ }
+      }
+      return result;
+    },
+
+    /** Guarda el progreso. Devuelve true si se ha escrito. */
+    save(progress) {
+      if (readOnly || !storage) return false;
+      try {
+        storage.setItem(key, serializeProgress(progress));
+        available = true;
+        return true;
+      } catch {
+        available = false;
+        return false;
+      }
+    },
+  };
+}
+
+export const GAMES_KEY = keyOf('games');
+
+/**
+ * Partidas incompletas por nivel (id de nivel -> datos de serializeGame), en una sola
+ * entrada de localStorage. Cada escritura guarda el conjunto completo. Si los datos son
+ * ilegibles se descartan (con copia) y se empieza sin partidas guardadas. Si el
+ * almacenamiento falla, las partidas se mantienen en memoria durante la sesión.
+ * @param {{ storage: Storage | null, key?: string }} options
+ */
+export function createGameStore({ storage, key = GAMES_KEY }) {
+  let games = {};
+  let issue = null;
+  let available = Boolean(storage);
+
+  if (storage) {
+    let text = null;
+    try { text = storage.getItem(key); } catch { available = false; }
+    if (text) {
+      try {
+        const data = JSON.parse(text);
+        if (!data || typeof data !== 'object' || typeof data.games !== 'object' || data.games === null || Array.isArray(data.games)) {
+          throw new Error('formato');
+        }
+        games = { ...data.games };
+      } catch {
+        issue = 'dañado';
+        try { storage.setItem(`${key}.dañado`, text); } catch { /* sin espacio: se ignora */ }
+      }
+    }
+  }
+
+  const persist = () => {
+    if (!storage) return false;
+    try {
+      storage.setItem(key, JSON.stringify({ version: 1, games }));
+      available = true;
+      return true;
+    } catch {
+      available = false;
+      return false;
+    }
+  };
+
+  return {
+    key,
+    get issue() { return issue; },
+    get available() { return available; },
+    /** Datos guardados de un nivel, o null. */
+    get(levelId) { return Object.hasOwn(games, levelId) ? games[levelId] : null; },
+    has(levelId) { return Object.hasOwn(games, levelId); },
+    ids() { return Object.keys(games); },
+    /** Guarda (data) o elimina (null) la partida de un nivel. */
+    set(levelId, data) {
+      if (data) games[levelId] = data;
+      else if (Object.hasOwn(games, levelId)) delete games[levelId];
+      else return true;
+      return persist();
+    },
+  };
+}
+
+// ---------- Ajustes (audio e idioma) ----------
+
+export const SETTINGS_KEY = keyOf('settings');
+export const DEFAULT_SETTINGS = Object.freeze({ music: true, sfx: true, language: DEFAULT_LANGUAGE });
+
+/** Validez de cada ajuste: música y efectos son booleanos; el idioma, uno de los disponibles. */
+const VALID_SETTING = {
+  music: (value) => typeof value === 'boolean',
+  sfx: (value) => typeof value === 'boolean',
+  language: (value) => LANGUAGES.includes(value),
+};
+
+/** Interpreta los ajustes guardados; cualquier valor ausente o no válido toma el predeterminado. */
+export function parseSettings(text) {
+  let data = null;
+  try { data = text == null ? null : JSON.parse(text); } catch { data = null; }
+  const ok = data && typeof data === 'object' && !Array.isArray(data);
+  return Object.fromEntries(Object.keys(DEFAULT_SETTINGS).map((name) =>
+    [name, ok && VALID_SETTING[name](data[name]) ? data[name] : DEFAULT_SETTINGS[name]]));
+}
+
+/**
+ * Preferencias del jugador (música y efectos, independientes, e idioma) en localStorage.
+ * Sin almacenamiento disponible funcionan en memoria durante la sesión.
+ */
+export function createSettingsStore({ storage, key = SETTINGS_KEY }) {
+  let current = { ...DEFAULT_SETTINGS };
+  if (storage) {
+    try { current = parseSettings(storage.getItem(key)); } catch { current = { ...DEFAULT_SETTINGS }; }
+  }
+  return {
+    key,
+    get() { return { ...current }; },
+    /** Cambia uno o varios ajustes y los guarda. Devuelve los ajustes resultantes. */
+    set(changes) {
+      // Solo se aceptan valores válidos de ajustes conocidos; el resto se ignora.
+      const valid = Object.fromEntries(Object.entries(changes ?? {})
+        .filter(([name, value]) => Object.hasOwn(VALID_SETTING, name) && VALID_SETTING[name](value)));
+      current = { ...current, ...valid };
+      if (storage) {
+        try { storage.setItem(key, JSON.stringify({ version: 1, ...current })); } catch { /* sin espacio */ }
+      }
+      return { ...current };
+    },
+  };
+}
+
+// ---------- Habilidades (cargas) ----------
+
+export const ABILITIES_KEY = keyOf('abilities');
+
+/**
+ * Cargas de las habilidades y si ya se concedieron las iniciales, en localStorage.
+ * Sin almacenamiento (o en modo prueba, con `storage: null`) viven solo en memoria,
+ * aisladas de las reales; `initial` permite empezar con un estado concreto.
+ * @param {{ storage: Storage | null, key?: string, initial?: object }} options
+ */
+export function createAbilityStore({ storage, key = ABILITIES_KEY, initial = null }) {
+  let issue = null;
+  let state = initial ? { ...initial, charges: { ...initial.charges } } : emptyAbilities();
+  if (storage && !initial) {
+    let text = null;
+    try { text = storage.getItem(key); } catch { text = null; }
+    ({ abilities: state, issue } = parseAbilities(text));
+    if (issue) {
+      try { storage.setItem(`${key}.dañado`, text); } catch { /* sin espacio: se ignora */ }
+    }
+  }
+  return {
+    key,
+    get issue() { return issue; },
+    get() { return { ...state, charges: { ...state.charges } }; },
+    /** Guarda el estado nuevo (si ha cambiado) y lo devuelve. */
+    set(next) {
+      state = { ...next, charges: { ...next.charges } };
+      if (storage) {
+        try { storage.setItem(key, serializeAbilities(state)); } catch { /* sin espacio: sigue en memoria */ }
+      }
+      return this.get();
+    },
+  };
+}
+
+// ---------- Explicaciones de las mecánicas especiales (R2.2) ----------
+
+export const TIPS_KEY = keyOf('tips');
+export const TIP_IDS = Object.freeze(['fixed', 'colors', 'links']);
+
+/**
+ * Mecánicas especiales cuya explicación breve ya se ha visto. Se recuerda por mecánica, no
+ * por nivel: quien llega a una mecánica sin haber jugado su nivel de introducción (por
+ * ejemplo, tras la reorganización de la campaña) también la ve una vez. Datos ilegibles:
+ * se vuelven a mostrar (sin consecuencias). Sin almacenamiento, en memoria.
+ */
+export function createTipsStore({ storage, key = TIPS_KEY, initial = [] }) {
+  const seen = new Set(initial.filter((id) => TIP_IDS.includes(id)));
+  if (storage) {
+    try {
+      const data = JSON.parse(storage.getItem(key) ?? 'null');
+      if (data && Array.isArray(data.seen)) data.seen.filter((id) => TIP_IDS.includes(id)).forEach((id) => seen.add(id));
+    } catch { /* ilegible: se vuelven a mostrar */ }
+  }
+  return {
+    key,
+    has: (id) => seen.has(id),
+    seen: () => TIP_IDS.filter((id) => seen.has(id)),
+    markSeen(id) {
+      if (!TIP_IDS.includes(id) || seen.has(id)) return;
+      seen.add(id);
+      if (!storage) return;
+      try { storage.setItem(key, JSON.stringify({ version: 1, seen: TIP_IDS.filter((t) => seen.has(t)) })); } catch { /* sin espacio: sigue en memoria */ }
+    },
+  };
+}
+// ---------- Estrellas (R3.1) ----------
+
+export const STARS_KEY = keyOf('stars');
+
+/**
+ * Mejor resultado (1–3 estrellas) de cada nivel, por id de nivel. Si los datos son
+ * ilegibles se guarda una copia y se empieza sin estrellas guardadas (los niveles
+ * superados siguen valiendo 1 como mínimo: core/stars.js). Si el almacenamiento falla,
+ * las estrellas se mantienen en memoria durante la sesión.
+ * @param {{ storage: Storage | null, key?: string }} options
+ */
+export function createStarsStore({ storage, key = STARS_KEY }) {
+  let text = null;
+  let available = Boolean(storage);
+  if (storage) {
+    try { text = storage.getItem(key); } catch { available = false; }
+  }
+  const parsed = parseStars(text);
+  let best = parsed.best;
+  const issue = parsed.issue;
+  if (issue === 'dañado' && storage) {
+    try { storage.setItem(`${key}.dañado`, text); } catch { /* sin espacio: se ignora */ }
+  }
+  const persist = () => {
+    if (!storage) return false;
+    try {
+      storage.setItem(key, serializeStars(best));
+      available = true;
+      return true;
+    } catch {
+      available = false;
+      return false;
+    }
+  };
+  return {
+    key,
+    get issue() { return issue; },
+    get available() { return available; },
+    /** Mejor resultado guardado del nivel, o 0. */
+    get(levelId) { return Object.hasOwn(best, levelId) ? best[levelId] : 0; },
+    /**
+     * Registra un intento superado. Solo escribe si mejora el resultado guardado.
+     * @returns {{ previous: number, best: number, improved: boolean }}
+     */
+    record(levelId, earned) {
+      const previous = this.get(levelId);
+      const next = bestAfter(previous, earned);
+      const improved = next > previous;
+      if (improved) {
+        best = { ...best, [levelId]: next };
+        persist();
+      }
+      return { previous, best: next, improved };
+    },
+  };
+}
