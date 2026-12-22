@@ -22,7 +22,7 @@ export const devAbilities = () => ({ granted: true, introSeen: true, charges: { 
 /** ¿Están desbloqueadas con este progreso? (nivel 15 superado) */
 export const abilitiesUnlocked = (progress) => progress.completed >= UNLOCK_LEVEL;
 
-/** ¿Se pueden usar en el nivel n (1..75)? Desde el nivel 16. */
+/** ¿Se pueden usar en el nivel n (1..100)? Desde el nivel 16. */
 export const abilitiesUsableOn = (n) => n > UNLOCK_LEVEL;
 
 /**

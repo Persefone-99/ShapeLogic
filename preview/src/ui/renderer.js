@@ -1,6 +1,6 @@
 // Dibujo del tablero y de la figura objetivo con elementos DOM y CSS.
 // Cada pieza es un contenedor posicionado en porcentajes de la cuadrícula.
-import { ANCHOR_ICON, colorMarkIcon, linkIcon } from './icons.js?v=7a68873';
+import { ANCHOR_ICON, colorMarkIcon, linkIcon } from './icons.js?v=877db67';
 
 // Colores decorativos de las piezas clásicas (no tienen significado en el juego).
 const PALETTE = ['#4de8ff', '#ff5fd2', '#9dff6a', '#ffc94d', '#a98bff', '#ff7a6b', '#4dffc3', '#5b9bff'];

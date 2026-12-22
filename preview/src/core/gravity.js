@@ -4,7 +4,7 @@
 // todas a la vez, hasta que ninguna puede bajar. No giran ni se desplazan lateralmente.
 // Las piezas fijas (R2) están siempre apoyadas: nunca caen y sostienen a las que descansan
 // sobre ellas.
-import { occupancy, shiftDown } from './grid.js?v=7a68873';
+import { occupancy, shiftDown } from './grid.js?v=877db67';
 
 /** Ids de las piezas apoyadas (directa o indirectamente) en el suelo. */
 export function supportedIds(state) {

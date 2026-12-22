@@ -1,31 +1,31 @@
 // Controlador de la interfaz: pantallas (menú, niveles, partida, ajustes y final), progreso,
 // idioma y conexión de la lógica (Game) con el dibujo y los controles.
-import { Game, STATUS } from '../core/game.js?v=7a68873';
+import { Game, STATUS } from '../core/game.js?v=877db67';
 import {
   continueLevel, emptyProgress, isCampaignComplete, isUnlocked, levelState, recordCompletion,
-} from '../core/progress.js?v=7a68873';
-import { attachPointerInput, cellFromPoint } from './input.js?v=7a68873';
-import { fitGrid } from './layout.js?v=7a68873';
-import { BoardView, buildShape, colorFor, fallSchedule, renderTarget } from './renderer.js?v=7a68873';
-import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=7a68873';
-import { levelStars, maxStars, starsForUndos } from '../core/stars.js?v=7a68873';
-import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=7a68873';
-import { DAILY_LEVELS } from '../core/daily-levels.js?v=7a68873';
-import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=7a68873';
+} from '../core/progress.js?v=877db67';
+import { attachPointerInput, cellFromPoint } from './input.js?v=877db67';
+import { fitGrid } from './layout.js?v=877db67';
+import { BoardView, buildShape, colorFor, fallSchedule, renderTarget } from './renderer.js?v=877db67';
+import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=877db67';
+import { levelStars, maxStars, starsForUndos } from '../core/stars.js?v=877db67';
+import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=877db67';
+import { DAILY_LEVELS } from '../core/daily-levels.js?v=877db67';
+import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=877db67';
 import {
   createAbilityStore, createCosmeticsStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage, TIP_IDS,
-} from './storage.js?v=7a68873';
-import { SilentAudio } from '../audio/engine.js?v=7a68873';
-import { levelMechanics } from '../core/level.js?v=7a68873';
-import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=7a68873';
+} from './storage.js?v=877db67';
+import { SilentAudio } from '../audio/engine.js?v=877db67';
+import { levelMechanics } from '../core/level.js?v=877db67';
+import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=877db67';
 import {
   ABILITY_IDS, abilitiesUsableOn, addCharges, consumeCharge, devAbilities, grantInitialCharges, markIntroSeen, UNLOCK_LEVEL,
-} from '../core/abilities.js?v=7a68873';
-import { abilityHint } from '../core/hints.js?v=7a68873';
-import { ABILITY_ICONS, ANCHOR_ICON, colorMarkIcon, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=7a68873';
-import { NoRewardedAds } from './ads.js?v=7a68873';
-import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=7a68873';
-import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=7a68873';
+} from '../core/abilities.js?v=877db67';
+import { abilityHint } from '../core/hints.js?v=877db67';
+import { ABILITY_ICONS, ANCHOR_ICON, colorMarkIcon, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=877db67';
+import { NoRewardedAds } from './ads.js?v=877db67';
+import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=877db67';
+import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=877db67';
 
 // removeMs: desaparición de la pieza; fallCellMs: caída de una casilla (la duración crece con
 // la raíz de la distancia: caída acelerada). Una caída de 8 casillas dura unos 370 ms.
@@ -778,7 +778,7 @@ export class App {
     return levelStars(this.stars.get(this.levels[n - 1].id), this.demo ? { completed: 0 } : this.progress, n);
   }
 
-  /** Total de estrellas sobre las disponibles (225 en la campaña): «★ 37/225». */
+  /** Total de estrellas sobre las disponibles (300 en la campaña de 100 niveles): «★ 37/300». */
   #renderStarsTotal(el) {
     if (!el) return;
     const total = this.levels.reduce((sum, _, i) => sum + this.#levelStars(i + 1), 0);
@@ -1042,7 +1042,7 @@ export class App {
     if (this.game.status === STATUS.LOST) this.onLose({ silent: true });
   }
 
-  /** Encabezado: solo «Nivel N/75». El nombre aparece en el rótulo de entrada y en la etiqueta accesible. */
+  /** Encabezado: solo «Nivel N/100». El nombre aparece en el rótulo de entrada y en la etiqueta accesible. */
   #renderLevelInfo() {
     if (this.daily) {
       const title = this.t('daily.title');

@@ -657,9 +657,9 @@ html { background: var(--bg); }
 .swatch.is-locked { border: 1px dashed rgba(150, 170, 255, 0.3); }
 
 @media (min-width: 480px) { .level-grid { gap: 10px; } }
-/* En pantallas anchas caben los 75 niveles sin desplazamiento (10 columnas). */
+/* En pantallas anchas caben los 100 niveles sin desplazamiento (10 columnas). */
 @media (min-width: 700px) and (min-height: 560px) {
-  /* El panel se ajusta a los 75 niveles (sin un gran vacío de cristal por encima y por debajo)
+  /* El panel se ajusta a los 100 niveles (sin un gran vacío de cristal por encima y por debajo)
      y el conjunto panel + leyenda queda centrado, algo por encima del centro. */
   .level-grid { flex: 0 1 auto; grid-template-columns: repeat(10, minmax(0, 1fr)); gap: 6px; padding: 14px; margin-top: auto; }
   .levels-screen .legend { margin-bottom: auto; padding-bottom: 6vh; }

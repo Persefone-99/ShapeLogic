@@ -4,10 +4,10 @@
 // o equipado). Al tocar uno se ve en la vista previa grande, combinado con lo elegido en la otra
 // categoría, antes de comprarlo. Comprar pide confirmación y paga con Fragmentos; equipar es
 // gratis. Los textos salen de i18n.js (`t`); los nombres de los elementos son nombres propios.
-import { CATEGORIES, cosmetic, isOwned, itemKey } from '../core/cosmetics.js?v=7a68873';
-import { buildShape, colorFor } from './renderer.js?v=7a68873';
-import { drawBackdrop } from './prism.js?v=7a68873';
-import { FRAGMENT_ICON } from './icons.js?v=7a68873';
+import { CATEGORIES, cosmetic, isOwned, itemKey } from '../core/cosmetics.js?v=877db67';
+import { buildShape, colorFor } from './renderer.js?v=877db67';
+import { drawBackdrop } from './prism.js?v=877db67';
+import { FRAGMENT_ICON } from './icons.js?v=877db67';
 
 export const COLLECTION_TEMPLATE = `
   <section class="screen collection-screen" data-screen="collection" hidden>
