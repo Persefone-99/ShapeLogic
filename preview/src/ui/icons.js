@@ -46,6 +46,15 @@ export const colorMarkIcon = (c) => `<svg class="mark-icon" viewBox="0 0 24 24" 
  */
 export const STAR_ICON = '<svg class="star-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2.6l2.75 6.05 6.6.72-4.92 4.46 1.37 6.5L12 17.04l-5.8 3.29 1.37-6.5-4.92-4.46 6.6-.72z"/></svg>';
 
+/**
+ * Fragmento (R4.1): cristal tallado de Refraction (corona, pabellón, tabla y faceta central con
+ * tonos cian y violeta; colores en css/style.css). Decorativo: aria-hidden.
+ */
+export const FRAGMENT_ICON = '<svg class="fragment-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">'
+  + '<path class="fr-crown" d="M7 3.5h10l4.5 5.5h-19z"/><path class="fr-pavilion" d="M2.5 9h19L12 21.5z"/>'
+  + '<path class="fr-core" d="M8.6 9 12 21.5 15.4 9z"/><path class="fr-table" d="M7 3.5 8.6 9h6.8L17 3.5z"/>'
+  + '<path class="fr-edge" d="M7 3.5h10l4.5 5.5L12 21.5 2.5 9zM2.5 9h19"/></svg>';
+
 /** Fila de 3 estrellas con las `earned` primeras encendidas (HTML, decorativo: aria-hidden). */
 export const starsRow = (earned, className = 'stars') =>
   `<span class="${className}" data-stars="${earned}" aria-hidden="true">${[1, 2, 3].map((i) => `<span class="star${i <= earned ? ' is-on' : ''}">${STAR_ICON}</span>`).join('')}</span>`;

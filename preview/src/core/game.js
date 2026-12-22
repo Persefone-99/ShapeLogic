@@ -5,10 +5,10 @@
 // avanza de etapa al formar la figura actual, sin reiniciar ni añadir piezas, y se gana al
 // formar la última. La derrota se declara cuando la figura actual ya no se puede formar: las
 // figuras completadas cuentan aunque después no se pueda seguir.
-import { clonePieces, pieceIdAt } from './grid.js?v=4d68190';
-import { initialState } from './level.js?v=4d68190';
-import { lockedIds, matchesTarget, removalGroup, removePiece } from './rules.js?v=4d68190';
-import { isSolvable } from './solver.js?v=4d68190';
+import { clonePieces, pieceIdAt } from './grid.js?v=e8c02fe';
+import { initialState } from './level.js?v=e8c02fe';
+import { lockedIds, matchesTarget, removalGroup, removePiece } from './rules.js?v=e8c02fe';
+import { isSolvable, solveSequence } from './solver.js?v=e8c02fe';
 
 export const STATUS = Object.freeze({ PLAYING: 'playing', WON: 'won', LOST: 'lost' });
 
@@ -153,6 +153,10 @@ export class Game {
       this.stage += 1;
       if (this.stage === targets.length) return STATUS.WON;
     }
+    // Figura evolutiva: se pierde en cuanto ninguna secuencia completa las figuras que faltan,
+    // aunque la actual aún se pueda formar (las decisiones anteriores ya impiden continuar).
+    // Este modo no tiene Protección. Coste medido en los 8 retos: menos de 0,5 ms por movimiento.
+    if (targets) return solveSequence(this.state, targets.slice(this.stage)).solvable ? STATUS.PLAYING : STATUS.LOST;
     const required = this.protected.size ? this.protected : null;
     return isSolvable(this.state, this.target, required) ? STATUS.PLAYING : STATUS.LOST;
   }

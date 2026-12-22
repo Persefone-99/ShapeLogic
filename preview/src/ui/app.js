@@ -1,30 +1,30 @@
 // Controlador de la interfaz: pantallas (menú, niveles, partida, ajustes y final), progreso,
 // idioma y conexión de la lógica (Game) con el dibujo y los controles.
-import { Game, STATUS } from '../core/game.js?v=4d68190';
+import { Game, STATUS } from '../core/game.js?v=e8c02fe';
 import {
   continueLevel, emptyProgress, isCampaignComplete, isUnlocked, levelState, recordCompletion,
-} from '../core/progress.js?v=4d68190';
-import { attachPointerInput, cellFromPoint } from './input.js?v=4d68190';
-import { fitGrid } from './layout.js?v=4d68190';
-import { BoardView, buildShape, colorFor, fallSchedule, renderTarget } from './renderer.js?v=4d68190';
-import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=4d68190';
-import { levelStars, maxStars, starsForUndos } from '../core/stars.js?v=4d68190';
-import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=4d68190';
-import { DAILY_LEVELS } from '../core/daily-levels.js?v=4d68190';
-import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=4d68190';
+} from '../core/progress.js?v=e8c02fe';
+import { attachPointerInput, cellFromPoint } from './input.js?v=e8c02fe';
+import { fitGrid } from './layout.js?v=e8c02fe';
+import { BoardView, buildShape, colorFor, fallSchedule, renderTarget } from './renderer.js?v=e8c02fe';
+import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=e8c02fe';
+import { levelStars, maxStars, starsForUndos } from '../core/stars.js?v=e8c02fe';
+import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=e8c02fe';
+import { DAILY_LEVELS } from '../core/daily-levels.js?v=e8c02fe';
+import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=e8c02fe';
 import {
-  createAbilityStore, createDailyStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage, TIP_IDS,
-} from './storage.js?v=4d68190';
-import { SilentAudio } from '../audio/engine.js?v=4d68190';
-import { levelMechanics } from '../core/level.js?v=4d68190';
-import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=4d68190';
+  createAbilityStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage, TIP_IDS,
+} from './storage.js?v=e8c02fe';
+import { SilentAudio } from '../audio/engine.js?v=e8c02fe';
+import { levelMechanics } from '../core/level.js?v=e8c02fe';
+import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=e8c02fe';
 import {
   ABILITY_IDS, abilitiesUsableOn, addCharges, consumeCharge, devAbilities, grantInitialCharges, markIntroSeen, UNLOCK_LEVEL,
-} from '../core/abilities.js?v=4d68190';
-import { abilityHint } from '../core/hints.js?v=4d68190';
-import { ABILITY_ICONS, ANCHOR_ICON, colorMarkIcon, linkIcon, STAR_ICON, starsRow } from './icons.js?v=4d68190';
-import { NoRewardedAds } from './ads.js?v=4d68190';
-import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=4d68190';
+} from '../core/abilities.js?v=e8c02fe';
+import { abilityHint } from '../core/hints.js?v=e8c02fe';
+import { ABILITY_ICONS, ANCHOR_ICON, colorMarkIcon, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=e8c02fe';
+import { NoRewardedAds } from './ads.js?v=e8c02fe';
+import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=e8c02fe';
 
 // removeMs: desaparición de la pieza; fallCellMs: caída de una casilla (la duración crece con
 // la raíz de la distancia: caída acelerada). Una caída de 8 casillas dura unos 370 ms.
@@ -55,7 +55,14 @@ const TEMPLATE = `
     </div>
     <div class="menu-status">
       <p class="menu-progress"></p>
-      <p class="stars-total menu-stars"><span class="stars-total-icon" aria-hidden="true">${STAR_ICON}</span><span class="stars-total-value"></span></p>
+      <div class="menu-totals">
+        <p class="stars-total menu-stars"><span class="stars-total-icon" aria-hidden="true">${STAR_ICON}</span><span class="stars-total-value"></span></p>
+        <div class="menu-wallet">
+          <p class="fragments-total menu-fragments"><span class="fragments-total-icon" aria-hidden="true">${FRAGMENT_ICON}</span><span class="fragments-value"></span></p>
+          <button class="fragments-ad-btn" type="button" hidden><span class="fragments-ad-play" aria-hidden="true">▶</span><span data-i18n="fragments.ad"></span></button>
+        </div>
+      </div>
+      <p class="fragments-note" aria-live="polite" hidden></p>
     </div>
     <p class="notice menu-notice" hidden></p>
   </section>
@@ -242,7 +249,7 @@ export class App {
     levels, store, games, startScreen = 'menu', startIndex = 0, testMode = false, animate = true, autoAdvanceMs = 1400,
     audio, settings, abilities, ads, demo = false, tips, stars,
     daily, dailyLevels = DAILY_LEVELS, dailyStart = null, today = () => dayKey(), now = () => performance.now(),
-    dailyMode = null, evolutionLevels = EVOLUTION_LEVELS,
+    dailyMode = null, evolutionLevels = EVOLUTION_LEVELS, fragments, savedRewards = null,
   }) {
     this.root = root;
     this.levels = levels;
@@ -274,6 +281,15 @@ export class App {
     const loaded = this.store.load();
     this.progress = loaded.progress ?? emptyProgress();
     this.loadIssue = loaded.issue;
+    // Fragmentos (R4.1). Migración única desde lo guardado antes de R4.1 (main.js indica de dónde
+    // leerlo; sin indicarlo, de los almacenes de esta aplicación). En modo prueba, solo en memoria.
+    this.fragments = fragments ?? createFragmentStore({ storage: memoryStorage() });
+    this.recovered = 0;
+    if (!this.fragments.migrated) {
+      const out = this.fragments.migrate(savedRewards ? savedRewards() : this.#savedRewards());
+      if (!testMode) this.recovered = out.amount;
+    }
+    this.lastReward = 0;
     // Habilidades. En modo prueba, cargas en memoria y recargas de desarrollo directas,
     // aisladas de las reales; en modo normal no hay anuncios ni recargas en este hito.
     this.abilityStore = abilities ?? (testMode
@@ -301,6 +317,7 @@ export class App {
       playBtn: $('.play-btn'), playLabel: $('.play-label'), playSub: $('.play-sub'),
       levelsBtn: $('.levels-btn'), settingsBtn: $('.settings-btn'),
       menuProgress: $('.menu-progress'), menuNotice: $('.menu-notice'),
+      menuFragments: $('.menu-fragments'), fragmentsValue: $('.fragments-value'), fragmentsAdBtn: $('.fragments-ad-btn'), fragmentsNote: $('.fragments-note'),
       backBtn: $('.back-btn'), levelGrid: $('.level-grid'), levelsCount: $('.levels-count'),
       menuStars: $('.menu-stars'), levelsStars: $('.levels-stars'), finalStars: $('.final-stars'),
       overlayStars: $('.overlay-stars'), overlayNote: $('.overlay-note'), overlayReward: $('.overlay-reward'),
@@ -332,6 +349,7 @@ export class App {
     on(this.els.playBtn, () => this.startLevel(continueLevel(this.progress, this.levels.length) - 1));
     on(this.els.levelsBtn, () => this.openLevels());
     on(this.els.dailyBtn, () => this.openDaily());
+    on(this.els.fragmentsAdBtn, () => this.watchFragmentsAd());
     on(this.els.dailyStartBtn, () => this.startDaily());
     on(this.els.backBtn, () => this.openMenu());
     on(this.els.levelGrid, (e) => {
@@ -554,10 +572,69 @@ export class App {
       ? this.t('menu.complete', { total })
       : this.t('menu.progress', { done: this.progress.completed, total });
     this.#renderStarsTotal(this.els.menuStars);
+    this.#renderFragments();
     this.#renderDailyButton();
     const notice = this.#notice();
-    this.els.menuNotice.textContent = notice ? this.t(notice) : '';
-    this.els.menuNotice.hidden = !notice;
+    const [key, params] = Array.isArray(notice) ? notice : [notice, {}];
+    this.els.menuNotice.textContent = key ? this.t(key, params) : '';
+    this.els.menuNotice.hidden = !key;
+    this.els.menuNotice.classList.toggle('is-info', Array.isArray(notice));
+  }
+
+  // ---------- Fragmentos (R4.1) ----------
+
+  /** Lo guardado antes de R4.1 que da Fragmentos, según los almacenes de esta aplicación. */
+  #savedRewards() {
+    const levels = this.levels.map((level, i) => ({ id: level.id, stars: levelStars(this.stars.get(level.id), this.progress, i + 1) }))
+      .filter((entry) => entry.stars > 0);
+    const days = {};
+    for (const entry of this.dailyStore.ledger) days[entry.day] = (days[entry.day] ?? 0) + entry.amount;
+    return { levels, days };
+  }
+
+  /** Saldo del menú. `gained`: destello al sumar. */
+  #renderFragments(gained = false) {
+    const n = this.fragments.balance;
+    this.els.fragmentsValue.textContent = String(n);
+    this.els.menuFragments.setAttribute('aria-label', this.t('fragments.balance', { n }));
+    this.els.menuFragments.title = this.t('fragments.balance', { n });
+    // Anuncio voluntario y discreto: solo si hay servicio de anuncios y fuera del modo prueba.
+    this.els.fragmentsAdBtn.hidden = this.testMode || !this.ads.available;
+    this.els.fragmentsAdBtn.setAttribute('aria-label', this.t('fragments.adAria'));
+    if (gained) {
+      this.els.menuFragments.classList.remove('is-gain');
+      void this.els.menuFragments.offsetWidth; // reinicia la animación
+      this.els.menuFragments.classList.add('is-gain');
+    }
+  }
+
+  #showWalletNote(key, params, tone) {
+    clearTimeout(this.walletNoteTimer);
+    const el = this.els.fragmentsNote;
+    el.textContent = this.t(key, params);
+    el.dataset.tone = tone;
+    el.hidden = false;
+    this.walletNoteTimer = setTimeout(() => { el.hidden = true; }, 2600);
+  }
+
+  /**
+   * Anuncio recompensado voluntario desde el menú: +10 Fragmentos solo si se completa. Cancelado
+   * o fallido: nada. En modo prueba no se ofrece (el saldo real no cambia).
+   * @returns {Promise<number>} Fragmentos concedidos
+   */
+  async watchFragmentsAd() {
+    if (this.testMode || this.adPending || !this.ads.available) return 0;
+    this.adPending = true;
+    let ok = false;
+    try { ok = await this.ads.show('fragments'); } catch { ok = false; } finally { this.adPending = false; }
+    const amount = ok ? this.fragments.ad() : 0;
+    if (!this.els) return amount;
+    // El aviso de los Fragmentos recuperados (una vez) deja sitio al resultado del anuncio.
+    if (this.recovered) { this.recovered = 0; this.#renderMenu(); }
+    if (amount) this.#showWalletNote('fragments.got', { n: amount }, 'ok');
+    else this.#showWalletNote('ad.cancelled', {}, 'warn');
+    this.#renderFragments(amount > 0);
+    return amount;
   }
 
   /** Clave del aviso del menú, o '' si no hay ninguno. */
@@ -566,6 +643,8 @@ export class App {
     if (!this.store.available) return 'notice.noStorage';
     if (this.loadIssue === 'dañado') return 'notice.progressDamaged';
     if (this.games.issue === 'dañado') return 'notice.gamesDamaged';
+    // Una vez, tras la migración de R4.1 (hasta empezar a jugar).
+    if (this.recovered) return ['notice.fragments', { n: this.recovered }];
     return '';
   }
 
@@ -621,6 +700,7 @@ export class App {
     if (!Number.isInteger(index) || index < 0 || index >= this.levels.length) return false;
     if (!this.testMode && !isUnlocked(this.progress, index + 1)) return false;
     this.#leaveGame();
+    this.recovered = 0; // el aviso de los Fragmentos recuperados se ve hasta empezar a jugar
     this.loadLevel(index);
     this.showScreen('game');
     this.#showBanner();
@@ -1170,6 +1250,9 @@ export class App {
           this.justUnlocked = this.#grantAbilities();
         }
       }
+      // Fragmentos (R4.1): 5 la primera vez y 2 por cada estrella más; solo la diferencia con
+      // lo ya pagado por este nivel (repetirlo no suma nada).
+      this.lastReward = this.fragments.level(this.level.id, this.#levelStars(n));
       this.games.set(this.level.id, null);
     } else {
       this.games.set(this.level.id, serializeGame(this.game));
@@ -1189,7 +1272,9 @@ export class App {
     this.lastStars = null;
     // Nota breve: nuevo récord (si mejora un resultado anterior) o el mejor resultado, si es mayor.
     const note = before > 0 && earned > before ? 'win.record' : before > earned ? 'win.best' : '';
-    this.showOverlay({ title: 'win.title', text, stars: earned, note, best: Math.max(before, earned) });
+    const reward = this.lastReward;
+    this.lastReward = 0;
+    this.showOverlay({ title: 'win.title', text, stars: earned, note, best: Math.max(before, earned), reward });
     const token = this.token;
     this.timer = setTimeout(() => {
       if (token !== this.token) return;
@@ -1234,7 +1319,9 @@ export class App {
     if (starsShown) this.els.overlayStars.setAttribute('aria-label', this.t('stars.of', { n: stars }));
     this.els.overlayNote.textContent = note ? this.t(note, p) : '';
     this.els.overlayNote.hidden = !note;
-    this.els.overlayReward.textContent = reward ? this.t('daily.reward', { n: reward }) : '';
+    // Fragmentos ganados con el cristal de Refraction delante: «◆ +5 Fragmentos».
+    this.els.overlayReward.innerHTML = reward ? FRAGMENT_ICON : '';
+    if (reward) this.els.overlayReward.append(this.t('daily.reward', { n: reward }));
     this.els.overlayReward.hidden = !reward;
     this.els.overlayUndo.textContent = undo ? this.t(undo) : '';
     this.els.overlayUndo.hidden = !undo;
@@ -1302,6 +1389,7 @@ export class App {
    */
   openDaily(index = null, mode = null) {
     if (this.demo || !this.#dailyUnlocked() || !this.dailyLevels.length) return false;
+    this.recovered = 0;
     const day = this.today();
     const today = this.#todayChallenge();
     const kind = mode ?? (Number.isInteger(index) ? 'timed' : today.mode);
@@ -1432,6 +1520,7 @@ export class App {
     const stars = starsForTime(ms, d.times);
     const out = this.dailyStore.record({ day: d.day, challenge: d.level.id, ms, stars });
     this.lastDaily = { ms, stars, ...out };
+    this.fragments.daily(d.day, out.entry.fragments); // R4.1: al saldo, solo la diferencia
   }
 
   #onDailyWin() {
@@ -1468,6 +1557,7 @@ export class App {
     const d = this.daily;
     const out = this.dailyStore.record({ day: d.day, challenge: d.level.id, mode: 'evolution', stars: this.game.stage });
     d.attemptReward += out.reward;
+    this.fragments.daily(d.day, out.entry.fragments); // R4.1: al saldo, solo la diferencia
     if (this.game.status === STATUS.WON) {
       d.finished = true;
       this.root.dataset.daily = 'done';
@@ -1488,7 +1578,7 @@ export class App {
     const before = prev && prev.challenge === d.level.id && prev.mode === 'evolution' ? prev.bestStars : 0;
     const note = before && n > before ? 'evo.record' : before > n ? 'evo.bestToday' : '';
     this.showOverlay({
-      title: won ? 'evo.winTitle' : 'lose.title', text: 'evo.formed', stars: n, showStars: true, note,
+      title: won ? 'evo.winTitle' : 'evo.lost', text: 'evo.formed', stars: n, showStars: true, note,
       reward: d.attemptReward, params: { n, best: before }, button: won ? 'daily.retry' : 'lose.retry', undo: 'daily.menu',
     }, () => this.requestRestart(), () => this.openMenu());
   }

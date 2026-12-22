@@ -1051,6 +1051,68 @@ html { background: var(--bg); }
 .stars-total-icon .star-icon path { fill: var(--protect); stroke: #fff1c2; stroke-width: 1; }
 .stars-total-icon .star-icon { filter: drop-shadow(0 0 3px rgba(255, 201, 77, 0.55)); }
 .menu-status { display: flex; flex-direction: column; align-items: center; gap: 6px; }
+
+/* ---------- Fragmentos (R4.1) ----------
+   Saldo en el menú con el cristal de Refraction (facetas cian y violeta) y, al lado, la opción
+   discreta del anuncio voluntario (+10). Las animaciones solo cambian brillo y opacidad. */
+.menu-totals { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 4px 18px; }
+.menu-wallet { display: flex; align-items: center; justify-content: center; gap: 8px; }
+/* Pantallas bajas (p. ej. 320×568): menú más compacto para que el aviso también quepa. */
+@media (max-height: 640px) {
+  .menu-screen { gap: 14px; }
+  .menu-hero { gap: 8px; }
+  .menu-actions { gap: 10px; }
+  .menu-actions .btn { padding: 11px 14px; }
+  .menu-actions .btn-primary { padding: 13px 14px 11px; }
+}
+.fragments-total {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-tech);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  color: #cfe9ff;
+  text-shadow: 0 0 10px rgba(77, 232, 255, 0.3);
+}
+.fragments-total-icon { display: block; width: 16px; height: 16px; }
+.fragment-icon { display: block; width: 100%; height: 100%; overflow: visible; filter: drop-shadow(0 0 3px rgba(120, 200, 255, 0.55)); }
+.fragment-icon .fr-crown { fill: #9fdcff; }
+.fragment-icon .fr-pavilion { fill: #7b6cff; }
+.fragment-icon .fr-core { fill: #b9a2ff; opacity: 0.9; }
+.fragment-icon .fr-table { fill: #e4fbff; opacity: 0.85; }
+.fragment-icon .fr-edge { fill: none; stroke: #f2fbff; stroke-width: 0.9; stroke-linejoin: round; opacity: 0.75; }
+.fragments-total.is-gain { animation: fragments-gain 900ms ease-out; }
+@keyframes fragments-gain {
+  0% { color: #ffffff; text-shadow: 0 0 16px rgba(178, 123, 255, 0.95), 0 0 4px #fff; }
+  100% { color: #cfe9ff; text-shadow: 0 0 10px rgba(77, 232, 255, 0.3); }
+}
+.fragments-ad-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 4px 11px;
+  font: 600 12px/1 var(--font-tech);
+  letter-spacing: 0.06em;
+  color: #c8b6ff;
+  background: rgba(178, 123, 255, 0.06);
+  border: 1px solid rgba(178, 123, 255, 0.32);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.fragments-ad-btn[hidden] { display: none; }
+.fragments-ad-btn:hover, .fragments-ad-btn:focus-visible { color: #fff; border-color: rgba(178, 123, 255, 0.7); background: rgba(178, 123, 255, 0.14); }
+.fragments-ad-play { font-size: 11px; opacity: 0.8; }
+/* Resultado del anuncio, debajo del saldo y fuera del flujo: no desplaza el menú. */
+.menu-status { position: relative; }
+.fragments-note { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); margin: 0; white-space: nowrap; font-size: 12px; color: #c8b6ff; }
+.fragments-note[data-tone="warn"] { color: var(--muted); }
+.fragments-note[hidden] { display: none; }
+.notice.is-info { background: rgba(77, 232, 255, 0.05); border-color: rgba(77, 232, 255, 0.45); }
+.overlay-reward .fragment-icon { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
 .final-stars { margin-top: 10px; font-size: 16px; }
 .stars-summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 14px; text-align: center; }
 .stars-rule { margin: 0; color: var(--muted); font-size: 12px; }

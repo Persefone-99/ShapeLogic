@@ -6,6 +6,7 @@
 // lógica del juego no sabe nada de este simulador.
 //
 // Recompensas (D-28): deshacer y recargar el Escáner o la Protección; reiniciar es gratuito.
+// R4.1: también +10 Fragmentos, desde el menú (voluntario).
 // La ventana dice claramente que es una demostración, dura unos 3 s, se puede cancelar (sin
 // recompensa) y se puede usar tantas veces como se quiera. Sin banners ni anuncios automáticos.
 
@@ -20,6 +21,7 @@ const TEXTS = {
     rewards: {
       undo: '↶ Deshacer',
       'ability:scanner': '+1 Escáner', 'ability:protection': '+1 Protección',
+      fragments: '+10 Fragmentos',
     },
   },
   en: {
@@ -32,6 +34,7 @@ const TEXTS = {
     rewards: {
       undo: '↶ Undo',
       'ability:scanner': '+1 Scanner', 'ability:protection': '+1 Protection',
+      fragments: '+10 Fragments',
     },
   },
 };

@@ -1,0 +1,142 @@
+// Fragmentos (R4.1): la moneda virtual del juego, sin DOM ni almacenamiento.
+//
+// Recompensas:
+// - superar un nivel por primera vez: 5 Fragmentos;
+// - cada estrella adicional conseguida en ese nivel: 2 (3 estrellas = 5 + 2 + 2 = 9 por nivel);
+// - reto diario: 10, 20 o 30 según el mejor resultado del día (core/daily.js);
+// - anuncio recompensado voluntario: 10 (solo si se completa; al cancelar, nada).
+// No hay compras con dinero real.
+//
+// Sin duplicados: el monedero no guarda un saldo suelto, sino lo ya pagado por cada nivel (en
+// estrellas) y por cada día (en Fragmentos), más el número de anuncios vistos. Una recompensa
+// paga solo la diferencia entre el valor nuevo y lo pagado, así que repetir un nivel o un reto
+// no suma nada y mejorar solo suma lo que falta. El saldo se calcula a partir de esos registros.
+//
+// Migración (una sola vez, marcada con `migrated`): paga el progreso y los retos diarios ya
+// guardados antes de R4.1 (niveles superados con sus estrellas, con el mínimo de 1 de R3.1, y
+// los Fragmentos registrados de cada día).
+import { MAX_STARS } from './stars.js?v=e8c02fe';
+import { DAILY_MAX } from './daily.js?v=e8c02fe';
+
+export const FRAGMENTS_VERSION = 1;
+export const FIRST_CLEAR_REWARD = 5;
+export const STAR_REWARD = 2;
+export const AD_REWARD = 10;
+
+const isCount = (v) => Number.isInteger(v) && v >= 0;
+const clampStars = (s) => (Number.isInteger(s) ? Math.min(Math.max(s, 0), MAX_STARS) : 0);
+
+/** Fragmentos que vale un nivel con `stars` estrellas (0 si no está superado). */
+export const levelValue = (stars) => {
+  const s = clampStars(stars);
+  return s ? FIRST_CLEAR_REWARD + STAR_REWARD * (s - 1) : 0;
+};
+
+export function emptyWallet() {
+  return { version: FRAGMENTS_VERSION, migrated: false, levels: {}, daily: {}, ads: 0 };
+}
+
+/** Saldo: todo lo pagado (en R4.2 se restará lo gastado). */
+export function balance(wallet) {
+  let sum = wallet.ads * AD_REWARD;
+  for (const stars of Object.values(wallet.levels)) sum += levelValue(stars);
+  for (const amount of Object.values(wallet.daily)) sum += amount;
+  return sum;
+}
+
+/**
+ * Paga un nivel según su mejor resultado. Solo la diferencia con lo ya pagado.
+ * @returns {{ wallet, amount: number }}
+ */
+export function creditLevel(wallet, levelId, stars) {
+  const paid = wallet.levels[levelId] ?? 0;
+  const next = Math.max(paid, clampStars(stars));
+  const amount = levelValue(next) - levelValue(paid);
+  if (!amount) return { wallet, amount: 0 };
+  return { wallet: { ...wallet, levels: { ...wallet.levels, [levelId]: next } }, amount };
+}
+
+/**
+ * Paga el reto diario de un día hasta `fragments` (lo que vale su mejor resultado, máximo 30).
+ * @returns {{ wallet, amount: number }}
+ */
+export function creditDaily(wallet, day, fragments) {
+  const paid = wallet.daily[day] ?? 0;
+  const next = Math.max(paid, isCount(fragments) ? Math.min(fragments, DAILY_MAX) : 0);
+  const amount = next - paid;
+  if (!amount) return { wallet, amount: 0 };
+  return { wallet: { ...wallet, daily: { ...wallet.daily, [day]: next } }, amount };
+}
+
+/** Un anuncio recompensado completado. */
+export function creditAd(wallet) {
+  return { wallet: { ...wallet, ads: wallet.ads + 1 }, amount: AD_REWARD };
+}
+
+/**
+ * Migración única desde los datos guardados antes de R4.1.
+ * @param {{ levels: { id: string, stars: number }[], days: Record<string, number> }} saved
+ *   estrellas de cada nivel (con el mínimo de 1 de los superados) y Fragmentos de cada día
+ * @returns {{ wallet, amount: number, levels: number, days: number }}
+ */
+export function migrateWallet(wallet, saved) {
+  if (wallet.migrated) return { wallet, amount: 0, levels: 0, days: 0 };
+  let w = wallet;
+  let amount = 0;
+  let levels = 0;
+  let days = 0;
+  for (const { id, stars } of saved.levels) {
+    const out = creditLevel(w, id, stars);
+    if (out.amount) levels++;
+    amount += out.amount;
+    w = out.wallet;
+  }
+  for (const [day, fragments] of Object.entries(saved.days)) {
+    const out = creditDaily(w, day, fragments);
+    if (out.amount) days++;
+    amount += out.amount;
+    w = out.wallet;
+  }
+  return { wallet: { ...w, migrated: true }, amount, levels, days };
+}
+
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * Convierte cualquier valor leído en un monedero válido, sin lanzar nunca. Las entradas no
+ * válidas se descartan (issue 'ajustado'); un formato irreconocible, entero (issue 'dañado':
+ * se empieza de cero sin migrar, así que la migración recupera el progreso y los retos).
+ */
+export function sanitizeWallet(raw) {
+  if (raw === null || raw === undefined) return { wallet: emptyWallet(), issue: null };
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw) || raw.version !== FRAGMENTS_VERSION
+    || !raw.levels || typeof raw.levels !== 'object' || Array.isArray(raw.levels)
+    || !raw.daily || typeof raw.daily !== 'object' || Array.isArray(raw.daily)) {
+    return { wallet: emptyWallet(), issue: 'dañado' };
+  }
+  let dropped = false;
+  const levels = {};
+  for (const [id, stars] of Object.entries(raw.levels)) {
+    if (Number.isInteger(stars) && stars >= 1 && stars <= MAX_STARS) levels[id] = stars;
+    else dropped = true;
+  }
+  const daily = {};
+  for (const [day, amount] of Object.entries(raw.daily)) {
+    if (DAY.test(day) && Number.isInteger(amount) && amount >= 1 && amount <= DAILY_MAX) daily[day] = amount;
+    else dropped = true;
+  }
+  const ads = isCount(raw.ads) ? raw.ads : (dropped = true, 0);
+  const migrated = raw.migrated === true;
+  return { wallet: { version: FRAGMENTS_VERSION, migrated, levels, daily, ads }, issue: dropped ? 'ajustado' : null };
+}
+
+export function parseWallet(text) {
+  if (text === null || text === undefined || text === '') return { wallet: emptyWallet(), issue: null };
+  try {
+    return sanitizeWallet(JSON.parse(text));
+  } catch {
+    return { wallet: emptyWallet(), issue: 'dañado' };
+  }
+}
+
+export const serializeWallet = (wallet) => JSON.stringify(wallet);

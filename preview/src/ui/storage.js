@@ -1,10 +1,13 @@
 // Guardado del progreso en localStorage, tolerante a fallos: si el almacenamiento no
 // existe, está bloqueado o lleno, el juego sigue funcionando con el progreso en memoria.
-import { parseProgress, serializeProgress } from '../core/progress.js?v=4d68190';
-import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=4d68190';
-import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=4d68190';
-import { bestAfter, parseStars, serializeStars } from '../core/stars.js?v=4d68190';
-import { parseDaily, recordDaily, serializeDaily, totalFragments } from '../core/daily.js?v=4d68190';
+import { parseProgress, serializeProgress } from '../core/progress.js?v=e8c02fe';
+import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=e8c02fe';
+import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=e8c02fe';
+import { bestAfter, levelStars, parseStars, serializeStars } from '../core/stars.js?v=e8c02fe';
+import {
+  balance, creditAd, creditDaily, creditLevel, migrateWallet, parseWallet, serializeWallet,
+} from '../core/fragments.js?v=e8c02fe';
+import { parseDaily, recordDaily, serializeDaily, totalFragments } from '../core/daily.js?v=e8c02fe';
 
 /**
  * Prefijo de todas las claves de localStorage. Por defecto 'shape-logic'. Una publicación
@@ -371,5 +374,96 @@ export function createDailyStore({ storage, key = DAILY_KEY }) {
       persist();
       return out;
     },
+  };
+}
+
+// ---------- Fragmentos (R4.1) ----------
+
+export const FRAGMENTS_KEY = keyOf('fragments');
+
+/**
+ * Lo guardado antes de R4.1 que da Fragmentos, leído sin escribir nada: las estrellas de cada
+ * nivel superado (con el mínimo de 1, R3.1) y los Fragmentos registrados de cada día (R3.2).
+ * @param {Storage | null} storage
+ * @param {{ id: string }[]} levels  la campaña
+ */
+export function readSavedRewards(storage, levels) {
+  const read = (key) => { try { return storage?.getItem(key) ?? null; } catch { return null; } };
+  const { progress } = parseProgress(read(PROGRESS_KEY), levels.length);
+  const { best } = parseStars(read(STARS_KEY));
+  const { state } = parseDaily(read(DAILY_KEY));
+  return {
+    levels: levels.map((level, i) => ({ id: level.id, stars: levelStars(best[level.id], progress, i + 1) }))
+      .filter((entry) => entry.stars > 0),
+    days: Object.fromEntries(Object.entries(state.days).map(([day, entry]) => [day, entry.fragments])),
+  };
+}
+
+/**
+ * Monedero de Fragmentos. `readOnly` (modo prueba): lee el saldo real y nunca lo escribe; las
+ * recompensas del modo prueba se calculan sobre una copia en memoria (para no repetirlas en la
+ * sesión), pero `balance` sigue siendo el saldo real. Datos ilegibles: copia y se empieza de
+ * cero sin migrar (la migración recupera el progreso y los retos). Si el almacenamiento falla,
+ * el monedero sigue en memoria durante la sesión.
+ * @param {{ storage: Storage | null, key?: string, readOnly?: boolean }} options
+ */
+export function createFragmentStore({ storage, key = FRAGMENTS_KEY, readOnly = false }) {
+  let text = null;
+  let available = Boolean(storage);
+  if (storage) {
+    try { text = storage.getItem(key); } catch { available = false; }
+  }
+  const parsed = parseWallet(text);
+  let wallet = parsed.wallet;
+  let real = wallet; // lo que hay guardado (o se guardaría): el saldo que se muestra
+  const issue = parsed.issue;
+  if (issue === 'dañado' && storage && !readOnly) {
+    try { storage.setItem(`${key}.dañado`, text); } catch { /* sin espacio: se ignora */ }
+  }
+  const persist = () => {
+    if (readOnly) return false;
+    real = wallet;
+    if (!storage) return false;
+    try {
+      storage.setItem(key, serializeWallet(wallet));
+      available = true;
+      return true;
+    } catch {
+      available = false;
+      return false;
+    }
+  };
+  const apply = (out) => {
+    if (out.amount) { wallet = out.wallet; persist(); }
+    return out.amount;
+  };
+  return {
+    key,
+    readOnly,
+    get issue() { return issue; },
+    get available() { return available; },
+    get balance() { return balance(real); },
+    get migrated() { return wallet.migrated; },
+    /** Estrellas ya pagadas de un nivel (0 si ninguna). */
+    paid(levelId) { return wallet.levels[levelId] ?? 0; },
+    /**
+     * Migración única (ver core/fragments.js). En modo prueba se calcula en memoria y el saldo
+     * que se muestra ya la incluye, pero no se guarda.
+     * @returns {{ amount: number, levels: number, days: number }}
+     */
+    migrate(saved) {
+      const out = migrateWallet(wallet, saved);
+      if (wallet.migrated) return out;
+      wallet = out.wallet;
+      if (readOnly) real = wallet;
+      persist();
+      return { amount: out.amount, levels: out.levels, days: out.days };
+    },
+    /** Paga un nivel según su mejor resultado; devuelve los Fragmentos nuevos (0 si nada). */
+    level(levelId, stars) { return apply(creditLevel(wallet, levelId, stars)); },
+    /** Paga el reto de un día hasta `fragments`; devuelve los Fragmentos nuevos. */
+    daily(day, fragments) { return apply(creditDaily(wallet, day, fragments)); },
+    /** Anuncio recompensado completado: +10. En modo prueba no cambia nada (devuelve 0). */
+    ad() { return readOnly ? 0 : apply(creditAd(wallet)); },
   };
 }

@@ -8,8 +8,8 @@
 //   ajustes independientes de música y efectos.
 // - Contra la saturación: compresor en la salida, límite de voces y agrupación de efectos
 //   iguales muy seguidos (p. ej. varias piezas que aterrizan a la vez).
-import { CHORDS, createComposer, midiToHz } from './music.js?v=4d68190';
-import { SFX, roomImpulse } from './sfx.js?v=4d68190';
+import { CHORDS, createComposer, midiToHz } from './music.js?v=e8c02fe';
+import { SFX, roomImpulse } from './sfx.js?v=e8c02fe';
 
 // `room`: envío de los efectos a la «sala de cristal» (reverberación breve de Crystal
 // Resonance, M4.5). La música no pasa por ella.

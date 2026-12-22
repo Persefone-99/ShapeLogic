@@ -6,16 +6,17 @@
 // también en modo prueba y con las habilidades disponibles desde el primero.
 // ?daily (R3.2) abre el reto diario de hoy, y ?daily=N el reto N del catálogo, en modo prueba
 // (sin necesidad de haber superado el nivel 15; los resultados solo se guardan en memoria).
-import { LEVELS } from './core/levels.js?v=4d68190';
-import { DEMO_LEVELS } from './core/demo-levels.js?v=4d68190';
-import { devAbilities } from './core/abilities.js?v=4d68190';
-import { App, testLevelFromQuery } from './ui/app.js?v=4d68190';
-import { AudioEngine } from './audio/engine.js?v=4d68190';
-import { SimulatedRewardedAds } from './ui/ads-sim.js?v=4d68190';
-import { keepBuildFresh } from './ui/freshness.js?v=4d68190';
+import { LEVELS } from './core/levels.js?v=e8c02fe';
+import { DEMO_LEVELS } from './core/demo-levels.js?v=e8c02fe';
+import { devAbilities } from './core/abilities.js?v=e8c02fe';
+import { App, testLevelFromQuery } from './ui/app.js?v=e8c02fe';
+import { AudioEngine } from './audio/engine.js?v=e8c02fe';
+import { SimulatedRewardedAds } from './ui/ads-sim.js?v=e8c02fe';
+import { keepBuildFresh } from './ui/freshness.js?v=e8c02fe';
 import {
-  browserStorage, createAbilityStore, createDailyStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage,
-} from './ui/storage.js?v=4d68190';
+  browserStorage, createAbilityStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage,
+  readSavedRewards,
+} from './ui/storage.js?v=e8c02fe';
 
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const demoIndex = testLevelFromQuery(location.search, DEMO_LEVELS.length, 'demo');
@@ -53,6 +54,10 @@ window.shapeLogic = new App(document.getElementById('app'), {
   daily: createDailyStore({ storage: testMode ? null : storage }),
   dailyStart,
   dailyMode,
+  // Fragmentos (R4.1): saldo en localStorage. En modo prueba se lee el real y nunca se escribe.
+  // La migración única lee el progreso, las estrellas y los retos guardados de la campaña real.
+  fragments: createFragmentStore({ storage, readOnly: testMode }),
+  savedRewards: () => readSavedRewards(storage, LEVELS),
   // Demostración: anuncios recompensados SIMULADOS (reiniciar, deshacer y recargar habilidades).
   // Para la integración real de Monou basta con sustituir este objeto (mismo contrato que ui/ads.js).
   ads: new SimulatedRewardedAds({ container: document.getElementById('app') }),
