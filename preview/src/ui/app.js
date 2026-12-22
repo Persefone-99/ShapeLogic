@@ -1,30 +1,31 @@
 // Controlador de la interfaz: pantallas (menú, niveles, partida, ajustes y final), progreso,
 // idioma y conexión de la lógica (Game) con el dibujo y los controles.
-import { Game, STATUS } from '../core/game.js?v=e8c02fe';
+import { Game, STATUS } from '../core/game.js?v=7a68873';
 import {
   continueLevel, emptyProgress, isCampaignComplete, isUnlocked, levelState, recordCompletion,
-} from '../core/progress.js?v=e8c02fe';
-import { attachPointerInput, cellFromPoint } from './input.js?v=e8c02fe';
-import { fitGrid } from './layout.js?v=e8c02fe';
-import { BoardView, buildShape, colorFor, fallSchedule, renderTarget } from './renderer.js?v=e8c02fe';
-import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=e8c02fe';
-import { levelStars, maxStars, starsForUndos } from '../core/stars.js?v=e8c02fe';
-import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=e8c02fe';
-import { DAILY_LEVELS } from '../core/daily-levels.js?v=e8c02fe';
-import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=e8c02fe';
+} from '../core/progress.js?v=7a68873';
+import { attachPointerInput, cellFromPoint } from './input.js?v=7a68873';
+import { fitGrid } from './layout.js?v=7a68873';
+import { BoardView, buildShape, colorFor, fallSchedule, renderTarget } from './renderer.js?v=7a68873';
+import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=7a68873';
+import { levelStars, maxStars, starsForUndos } from '../core/stars.js?v=7a68873';
+import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=7a68873';
+import { DAILY_LEVELS } from '../core/daily-levels.js?v=7a68873';
+import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=7a68873';
 import {
-  createAbilityStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage, TIP_IDS,
-} from './storage.js?v=e8c02fe';
-import { SilentAudio } from '../audio/engine.js?v=e8c02fe';
-import { levelMechanics } from '../core/level.js?v=e8c02fe';
-import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=e8c02fe';
+  createAbilityStore, createCosmeticsStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage, TIP_IDS,
+} from './storage.js?v=7a68873';
+import { SilentAudio } from '../audio/engine.js?v=7a68873';
+import { levelMechanics } from '../core/level.js?v=7a68873';
+import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=7a68873';
 import {
   ABILITY_IDS, abilitiesUsableOn, addCharges, consumeCharge, devAbilities, grantInitialCharges, markIntroSeen, UNLOCK_LEVEL,
-} from '../core/abilities.js?v=e8c02fe';
-import { abilityHint } from '../core/hints.js?v=e8c02fe';
-import { ABILITY_ICONS, ANCHOR_ICON, colorMarkIcon, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=e8c02fe';
-import { NoRewardedAds } from './ads.js?v=e8c02fe';
-import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=e8c02fe';
+} from '../core/abilities.js?v=7a68873';
+import { abilityHint } from '../core/hints.js?v=7a68873';
+import { ABILITY_ICONS, ANCHOR_ICON, colorMarkIcon, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=7a68873';
+import { NoRewardedAds } from './ads.js?v=7a68873';
+import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=7a68873';
+import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=7a68873';
 
 // removeMs: desaparición de la pieza; fallCellMs: caída de una casilla (la duración crece con
 // la raíz de la distancia: caída acelerada). Una caída de 8 casillas dura unos 370 ms.
@@ -51,7 +52,10 @@ const TEMPLATE = `
         <span class="daily-label" data-i18n="menu.daily"></span><span class="daily-sub"></span>
       </button>
       <button class="btn levels-btn" type="button" data-i18n="menu.levels"></button>
-      <button class="btn settings-btn" type="button" data-i18n="menu.settings"></button>
+      <div class="menu-row">
+        <button class="btn collection-btn" type="button" data-i18n="menu.collection"></button>
+        <button class="btn settings-btn" type="button" data-i18n="menu.settings"></button>
+      </div>
     </div>
     <div class="menu-status">
       <p class="menu-progress"></p>
@@ -197,6 +201,8 @@ const TEMPLATE = `
     </div>
   </section>
 
+  ${COLLECTION_TEMPLATE}
+
   <section class="screen final-screen" data-screen="final" hidden>
     <div class="menu-hero">
       <div class="grid menu-art" aria-hidden="true"></div>
@@ -243,13 +249,16 @@ export class App {
    *   evolutionLevels?: object[], // catálogo de la figura evolutiva (core/evolution-levels.js)
    *   today?: () => string,    // día local AAAA-MM-DD (pruebas)
    *   now?: () => number,      // reloj en ms para el cronómetro (pruebas)
+   *   fragments?: ReturnType<typeof createFragmentStore>,     // monedero de Fragmentos (R4.1)
+   *   savedRewards?: () => object, // progreso guardado para la migración única de R4.1
+   *   cosmetics?: ReturnType<typeof createCosmeticsStore>,    // material y fondo equipados (R4.2)
    * }} options
    */
   constructor(root, {
     levels, store, games, startScreen = 'menu', startIndex = 0, testMode = false, animate = true, autoAdvanceMs = 1400,
     audio, settings, abilities, ads, demo = false, tips, stars,
     daily, dailyLevels = DAILY_LEVELS, dailyStart = null, today = () => dayKey(), now = () => performance.now(),
-    dailyMode = null, evolutionLevels = EVOLUTION_LEVELS, fragments, savedRewards = null,
+    dailyMode = null, evolutionLevels = EVOLUTION_LEVELS, fragments, savedRewards = null, cosmetics,
   }) {
     this.root = root;
     this.levels = levels;
@@ -290,6 +299,8 @@ export class App {
       if (!testMode) this.recovered = out.amount;
     }
     this.lastReward = 0;
+    // Colección (R4.2): solo se equipa lo adquirido (las compras están en el monedero).
+    this.cosmetics = cosmetics ?? createCosmeticsStore({ storage: memoryStorage(), owns: (key) => this.fragments.owns(key) });
     // Habilidades. En modo prueba, cargas en memoria y recargas de desarrollo directas,
     // aisladas de las reales; en modo normal no hay anuncios ni recargas en este hito.
     this.abilityStore = abilities ?? (testMode
@@ -309,13 +320,16 @@ export class App {
     root.dataset.mode = 'campaign';
     root.classList.toggle('no-motion', !animate);
     root.innerHTML = TEMPLATE;
-    // Fondo Prism (Canvas): se dibuja una vez por tamaño de ventana.
-    this.detachBackdrop = attachBackdrop(root.querySelector('.backdrop'));
+    // Material y fondo equipados (variables CSS heredadas por todas las piezas y el tablero).
+    this.#applyCosmetics(false);
+    // Fondo (Canvas): se dibuja una vez por fondo y tamaño de ventana.
+    this.detachBackdrop = attachBackdrop(root.querySelector('.backdrop'), () => this.cosmetics.backdrop);
     const $ = (sel) => root.querySelector(sel);
     this.els = {
       screens: [...root.querySelectorAll('.screen')],
       playBtn: $('.play-btn'), playLabel: $('.play-label'), playSub: $('.play-sub'),
       levelsBtn: $('.levels-btn'), settingsBtn: $('.settings-btn'),
+      collectionBtn: $('.collection-btn'), collectionBackBtn: $('.collection-back-btn'),
       menuProgress: $('.menu-progress'), menuNotice: $('.menu-notice'),
       menuFragments: $('.menu-fragments'), fragmentsValue: $('.fragments-value'), fragmentsAdBtn: $('.fragments-ad-btn'), fragmentsNote: $('.fragments-note'),
       backBtn: $('.back-btn'), levelGrid: $('.level-grid'), levelsCount: $('.levels-count'),
@@ -343,6 +357,14 @@ export class App {
       hint: $('.hint'), message: $('.ability-message'),
     };
     this.view = new BoardView(this.els.board);
+    this.collection = new CollectionView($('.collection-screen'), {
+      t: (key, params) => this.t(key, params),
+      fragments: this.fragments,
+      cosmetics: this.cosmetics,
+      testMode,
+      onEquip: () => this.#applyCosmetics(),
+      onPurchase: () => this.#renderFragments(),
+    });
     for (const art of root.querySelectorAll('.menu-art')) drawMenuArt(art);
 
     const on = (el, fn) => el.addEventListener('click', fn);
@@ -368,6 +390,8 @@ export class App {
     on(this.els.pauseMenuBtn, () => this.openMenu());
     on(this.els.settingsBtn, () => this.openSettings());
     on(this.els.settingsBackBtn, () => this.closeSettings());
+    on(this.els.collectionBtn, () => this.openCollection());
+    on(this.els.collectionBackBtn, () => this.openMenu());
     on(this.els.finalMenuBtn, () => this.openMenu());
     on(this.els.finalLevelsBtn, () => this.openLevels());
     for (const btn of this.els.abilityBtns) on(btn, () => this.useAbility(btn.dataset.ability));
@@ -377,7 +401,10 @@ export class App {
     this.onKey = (e) => {
       if (e.key !== 'Escape' || this.adPending) return; // el anuncio gestiona su propio Escape
       if (this.screen === 'settings') this.closeSettings();
-      else if (this.screen !== 'game') return;
+      else if (this.screen === 'collection') {
+        if (this.collection.confirming) this.collection.cancelPurchase();
+        else this.openMenu();
+      } else if (this.screen !== 'game') return;
       else if (this.paused) this.resume();
       else this.pause();
     };
@@ -485,6 +512,31 @@ export class App {
     if (this.daily) this.#renderDailyIntro();
     if (this.daily) this.#renderEvolution();
     if (this.messageKeys) this.#renderMessage();
+    if (this.screen === 'collection') this.collection.render();
+  }
+
+  /** Abre la Colección (R4.2) desde el menú. */
+  openCollection() {
+    this.#leaveGame();
+    this.showScreen('collection');
+    this.collection.open();
+  }
+
+  /** Equipa un material o un fondo adquirido (gratis) y lo aplica al momento. */
+  equip(kind, id) {
+    const ok = this.cosmetics.equip(kind, id);
+    if (ok) this.#applyCosmetics();
+    return ok;
+  }
+
+  /**
+   * Aplica el material y el fondo equipados: data-material y data-backdrop en la raíz (las
+   * piezas, las fichas del menú y el marco del tablero los heredan) y el fondo del lienzo.
+   */
+  #applyCosmetics(repaint = true) {
+    this.root.dataset.material = this.cosmetics.material;
+    this.root.dataset.backdrop = this.cosmetics.backdrop;
+    if (repaint) this.detachBackdrop?.repaint?.();
   }
 
   /** Abre los ajustes desde el menú o desde la pausa (la partida sigue en pausa debajo). */

@@ -17,9 +17,9 @@
 //  - patrón de colores: una posición final solo vale si cada casilla cae sobre una casilla
 //    del objetivo de su mismo color funcional;
 //  - piezas vinculadas: una pareja se conserva o se elimina entera (una sola acción).
-import { cellKey, stateKey } from './grid.js?v=e8c02fe';
-import { settle } from './gravity.js?v=e8c02fe';
-import { cannotReachTarget, matchesTarget, removePiece, targetColorMap } from './rules.js?v=e8c02fe';
+import { cellKey, stateKey } from './grid.js?v=7a68873';
+import { settle } from './gravity.js?v=7a68873';
+import { cannotReachTarget, matchesTarget, removePiece, targetColorMap } from './rules.js?v=7a68873';
 
 /** Posiciones finales posibles de cada pieza: desplazamientos d que caen dentro del objetivo. */
 function placements(state, targetKeys, colors) {

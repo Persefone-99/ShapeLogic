@@ -1,13 +1,14 @@
 // Guardado del progreso en localStorage, tolerante a fallos: si el almacenamiento no
 // existe, está bloqueado o lleno, el juego sigue funcionando con el progreso en memoria.
-import { parseProgress, serializeProgress } from '../core/progress.js?v=e8c02fe';
-import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=e8c02fe';
-import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=e8c02fe';
-import { bestAfter, levelStars, parseStars, serializeStars } from '../core/stars.js?v=e8c02fe';
+import { parseProgress, serializeProgress } from '../core/progress.js?v=7a68873';
+import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=7a68873';
+import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=7a68873';
+import { bestAfter, levelStars, parseStars, serializeStars } from '../core/stars.js?v=7a68873';
 import {
-  balance, creditAd, creditDaily, creditLevel, migrateWallet, parseWallet, serializeWallet,
-} from '../core/fragments.js?v=e8c02fe';
-import { parseDaily, recordDaily, serializeDaily, totalFragments } from '../core/daily.js?v=e8c02fe';
+  balance, creditAd, creditDaily, creditLevel, migrateWallet, parseWallet, purchase, serializeWallet, spent,
+} from '../core/fragments.js?v=7a68873';
+import { emptyEquipped, isOwned, parseEquipped, serializeEquipped } from '../core/cosmetics.js?v=7a68873';
+import { parseDaily, recordDaily, serializeDaily, totalFragments } from '../core/daily.js?v=7a68873';
 
 /**
  * Prefijo de todas las claves de localStorage. Por defecto 'shape-logic'. Una publicación
@@ -465,5 +466,68 @@ export function createFragmentStore({ storage, key = FRAGMENTS_KEY, readOnly = f
     daily(day, fragments) { return apply(creditDaily(wallet, day, fragments)); },
     /** Anuncio recompensado completado: +10. En modo prueba no cambia nada (devuelve 0). */
     ad() { return readOnly ? 0 : apply(creditAd(wallet)); },
+    /** Fragmentos gastados en la colección (R4.2). */
+    get spent() { return spent(real); },
+    /** ¿Comprado? (clave «material:opal»). */
+    owns(key) { return Object.hasOwn(real.purchases, key); },
+    /**
+     * Compra un elemento de la colección (R4.2). En modo prueba no se compra nada.
+     * @returns {{ ok: boolean, reason: null | 'owned' | 'funds' | 'price' | 'test' }}
+     */
+    purchase(key, price) {
+      if (readOnly) return { ok: false, reason: 'test' };
+      const out = purchase(wallet, key, price);
+      if (out.ok) { wallet = out.wallet; persist(); }
+      return { ok: out.ok, reason: out.reason };
+    },
+  };
+}
+
+// ---------- Colección: equipamiento (R4.2) ----------
+
+export const COSMETICS_KEY = keyOf('cosmetics');
+
+/**
+ * Material y fondo equipados. Solo se equipa lo adquirido (`owns(clave)`, del monedero); lo que
+ * deje de estarlo vuelve al original al leer. Equipar es gratis. `readOnly` (modo prueba): se
+ * puede cambiar durante la sesión, pero no se guarda.
+ * @param {{ storage: Storage | null, owns: (key: string) => boolean, key?: string, readOnly?: boolean }} options
+ */
+export function createCosmeticsStore({ storage, owns, key = COSMETICS_KEY, readOnly = false }) {
+  let text = null;
+  let available = Boolean(storage);
+  if (storage) {
+    try { text = storage.getItem(key); } catch { available = false; }
+  }
+  const parsed = parseEquipped(text, owns);
+  let equipped = parsed.equipped;
+  const issue = parsed.issue;
+  if (issue === 'dañado' && storage && !readOnly) {
+    try { storage.setItem(`${key}.dañado`, text); } catch { /* sin espacio: se ignora */ }
+  }
+  const persist = () => {
+    if (readOnly || !storage) return false;
+    try {
+      storage.setItem(key, serializeEquipped(equipped));
+      available = true;
+      return true;
+    } catch {
+      available = false;
+      return false;
+    }
+  };
+  return {
+    key,
+    get issue() { return issue; },
+    get available() { return available; },
+    get material() { return equipped.material; },
+    get backdrop() { return equipped.backdrop; },
+    get equipped() { return { ...equipped }; },
+    /** Equipa un elemento adquirido. @returns {boolean} si se ha equipado */
+    equip(kind, id) {
+      if (!(kind in emptyEquipped()) || !isOwned(kind, id, owns)) return false;
+      if (equipped[kind] !== id) { equipped = { ...equipped, [kind]: id }; persist(); }
+      return true;
+    },
   };
 }

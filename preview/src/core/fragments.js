@@ -15,8 +15,12 @@
 // Migración (una sola vez, marcada con `migrated`): paga el progreso y los retos diarios ya
 // guardados antes de R4.1 (niveles superados con sus estrellas, con el mínimo de 1 de R3.1, y
 // los Fragmentos registrados de cada día).
-import { MAX_STARS } from './stars.js?v=e8c02fe';
-import { DAILY_MAX } from './daily.js?v=e8c02fe';
+//
+// Compras (R4.2): `purchases` guarda lo pagado por cada elemento de la colección («material:opal»
+// → 80). Lo gastado se resta del saldo en el mismo registro que lo ganado, así que nunca queda
+// a medias; no se puede comprar dos veces lo mismo ni con un saldo insuficiente (nunca negativo).
+import { MAX_STARS } from './stars.js?v=7a68873';
+import { DAILY_MAX } from './daily.js?v=7a68873';
 
 export const FRAGMENTS_VERSION = 1;
 export const FIRST_CLEAR_REWARD = 5;
@@ -33,15 +37,32 @@ export const levelValue = (stars) => {
 };
 
 export function emptyWallet() {
-  return { version: FRAGMENTS_VERSION, migrated: false, levels: {}, daily: {}, ads: 0 };
+  return { version: FRAGMENTS_VERSION, migrated: false, levels: {}, daily: {}, ads: 0, purchases: {} };
 }
 
-/** Saldo: todo lo pagado (en R4.2 se restará lo gastado). */
-export function balance(wallet) {
+/** Fragmentos ganados en total (niveles, retos diarios y anuncios). */
+export function earned(wallet) {
   let sum = wallet.ads * AD_REWARD;
   for (const stars of Object.values(wallet.levels)) sum += levelValue(stars);
   for (const amount of Object.values(wallet.daily)) sum += amount;
   return sum;
+}
+
+/** Fragmentos gastados en la colección (R4.2). */
+export const spent = (wallet) => Object.values(wallet.purchases ?? {}).reduce((sum, price) => sum + price, 0);
+
+/** Saldo: lo ganado menos lo gastado; nunca negativo. */
+export const balance = (wallet) => Math.max(0, earned(wallet) - spent(wallet));
+
+/**
+ * Compra un elemento de la colección. No se puede comprar dos veces ni sin saldo suficiente.
+ * @returns {{ wallet, ok: boolean, reason: null | 'owned' | 'funds' | 'price' }}
+ */
+export function purchase(wallet, key, price) {
+  if (!Number.isInteger(price) || price <= 0) return { wallet, ok: false, reason: 'price' };
+  if (Object.hasOwn(wallet.purchases ?? {}, key)) return { wallet, ok: false, reason: 'owned' };
+  if (balance(wallet) < price) return { wallet, ok: false, reason: 'funds' };
+  return { wallet: { ...wallet, purchases: { ...wallet.purchases, [key]: price } }, ok: true, reason: null };
 }
 
 /**
@@ -101,6 +122,7 @@ export function migrateWallet(wallet, saved) {
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
+const PURCHASE_KEY = /^(material|backdrop):[a-z][a-z-]*$/;
 
 /**
  * Convierte cualquier valor leído en un monedero válido, sin lanzar nunca. Las entradas no
@@ -127,7 +149,23 @@ export function sanitizeWallet(raw) {
   }
   const ads = isCount(raw.ads) ? raw.ads : (dropped = true, 0);
   const migrated = raw.migrated === true;
-  return { wallet: { version: FRAGMENTS_VERSION, migrated, levels, daily, ads }, issue: dropped ? 'ajustado' : null };
+  // Compras (R4.2; los monederos de R4.1 no las tienen). Una compra que deje el saldo en
+  // negativo (datos alterados) se descarta, de la más reciente a la más antigua.
+  const purchases = {};
+  const rawPurchases = raw.purchases ?? {};
+  if (rawPurchases && typeof rawPurchases === 'object' && !Array.isArray(rawPurchases)) {
+    for (const [key, price] of Object.entries(rawPurchases)) {
+      if (PURCHASE_KEY.test(key) && Number.isInteger(price) && price > 0) purchases[key] = price;
+      else dropped = true;
+    }
+  } else dropped = true;
+  const wallet = { version: FRAGMENTS_VERSION, migrated, levels, daily, ads, purchases };
+  for (const key of Object.keys(purchases).reverse()) {
+    if (earned(wallet) - spent(wallet) >= 0) break;
+    delete purchases[key];
+    dropped = true;
+  }
+  return { wallet, issue: dropped ? 'ajustado' : null };
 }
 
 export function parseWallet(text) {

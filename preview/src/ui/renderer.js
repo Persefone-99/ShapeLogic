@@ -1,6 +1,6 @@
 // Dibujo del tablero y de la figura objetivo con elementos DOM y CSS.
 // Cada pieza es un contenedor posicionado en porcentajes de la cuadrícula.
-import { ANCHOR_ICON, colorMarkIcon, linkIcon } from './icons.js?v=e8c02fe';
+import { ANCHOR_ICON, colorMarkIcon, linkIcon } from './icons.js?v=7a68873';
 
 // Colores decorativos de las piezas clásicas (no tienen significado en el juego).
 const PALETTE = ['#4de8ff', '#ff5fd2', '#9dff6a', '#ffc94d', '#a98bff', '#ff7a6b', '#4dffc3', '#5b9bff'];
@@ -127,6 +127,9 @@ const BEVEL_INSET = 0.16;
 /**
  * Cristal de una pieza: relleno, sombreado, bisel con volumen, brillo superior, reflejo
  * diagonal, arista interior y contorno (un solo trazo para la pieza completa).
+ * Materiales (R4.2): dos capas de textura, `g-tex` (cuerpo) y `g-tex2` (superficie), vacías en
+ * Refraction; el material equipado las rellena y ajusta las demás capas con variables CSS
+ * (css/style.css, «Materiales»). El contorno y las esquinas rectas no cambian nunca.
  */
 function glassSvg(local, bw, bh, frost = false) {
   const edge = pathData(outline(local, GLASS_INSET));
@@ -136,9 +139,11 @@ function glassSvg(local, bw, bh, frost = false) {
   const rim = `d="${edge}${bevel}" fill-rule="evenodd"`;
   return `<svg class="glass" viewBox="0 0 ${bw} ${bh}" preserveAspectRatio="none" aria-hidden="true" focusable="false">`
     + `<path class="g-fill" d="${edge}"/><path class="g-shade" d="${edge}" fill="url(#pz-body)"/>`
+    + `<path class="g-tex" d="${edge}"/>`
     + `<path class="g-rim" ${rim}/><path class="g-rim-light" ${rim} fill="url(#pz-bevel)"/>`
     + `<path class="g-gloss" d="${bevel}" fill="url(#pz-gloss)"/>`
     + `<path class="g-sheen" d="${bevel}" fill="url(#pz-sheen)"/>`
+    + `<path class="g-tex2" d="${bevel}"/>`
     + (frost ? `<path class="g-frost" d="${bevel}" fill="url(#pz-frost)"/>` : '')
     + `<path class="g-bevel" d="${bevel}"/>`
     + `<path class="g-edge" d="${edge}"/></svg>`;

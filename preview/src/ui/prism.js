@@ -61,6 +61,75 @@ function buildLogo(text) {
 export const LOGO_SVG = buildLogo('SHAPE LOGIC');
 
 /**
+ * Texturas de los materiales de las piezas (R4.2), en blanco y negro para servir a cualquier
+ * color (el color sigue siendo el de la pieza: los colores funcionales no cambian). Las tramas
+ * usan casillas como unidad (las piezas se dibujan con una casilla por unidad del viewBox), así
+ * que se ven igual en todas las piezas y tamaños. Son SVG estáticos: sin filtros ni animaciones.
+ */
+const MATERIAL_DEFS = ''
+  // Obsidian: facetas de cristal volcánico (planos de luz y sombra, con aristas finas).
+  + '<pattern id="mat-facets" patternUnits="userSpaceOnUse" width="3" height="3">'
+  + '<path d="M0 0H3L1.1 0.8Z" fill="#fff" fill-opacity="0.11"/>'
+  + '<path d="M3 0V3L2.2 1.9Z" fill="#000" fill-opacity="0.5"/>'
+  + '<path d="M3 0L2.2 1.9L1.1 0.8Z" fill="#fff" fill-opacity="0.04"/>'
+  + '<path d="M3 3H0L0.8 2.4Z" fill="#000" fill-opacity="0.35"/>'
+  + '<path d="M3 3L0.8 2.4L2.2 1.9Z" fill="#fff" fill-opacity="0.07"/>'
+  + '<path d="M0 3V0L1.1 0.8L0.8 2.4Z" fill="#000" fill-opacity="0.22"/>'
+  + '<path d="M1.1 0.8L2.2 1.9L0.8 2.4Z" fill="#fff" fill-opacity="0.15"/>'
+  + '<path d="M0 0L1.1 0.8L2.2 1.9L3 3M1.1 0.8L0.8 2.4L2.2 1.9L3 0M0.8 2.4L0 3" fill="none" stroke="#fff" stroke-opacity="0.38" stroke-width="0.03"/>'
+  + '</pattern>'
+  // Opal: nácar iridiscente (degradado de varios colores) con destellos de fuego.
+  + '<linearGradient id="mat-opal-irid" x1="0" y1="0" x2="1" y2="1">'
+  + '<stop offset="0" stop-color="#ffb8ea"/><stop offset="0.22" stop-color="#a9f1ff"/>'
+  + '<stop offset="0.45" stop-color="#fff0b0"/><stop offset="0.68" stop-color="#b8ffdc"/>'
+  + '<stop offset="0.86" stop-color="#cdb8ff"/><stop offset="1" stop-color="#ffb8ea"/>'
+  + '</linearGradient>'
+  + '<radialGradient id="mat-opal-glow-a"><stop offset="0" stop-color="#ff8fe0" stop-opacity="0.55"/><stop offset="1" stop-color="#ff8fe0" stop-opacity="0"/></radialGradient>'
+  + '<radialGradient id="mat-opal-glow-b"><stop offset="0" stop-color="#6fefff" stop-opacity="0.55"/><stop offset="1" stop-color="#6fefff" stop-opacity="0"/></radialGradient>'
+  + '<radialGradient id="mat-opal-glow-c"><stop offset="0" stop-color="#ffe27a" stop-opacity="0.5"/><stop offset="1" stop-color="#ffe27a" stop-opacity="0"/></radialGradient>'
+  + '<radialGradient id="mat-opal-glow-d"><stop offset="0" stop-color="#8dffc4" stop-opacity="0.5"/><stop offset="1" stop-color="#8dffc4" stop-opacity="0"/></radialGradient>'
+  + '<pattern id="mat-opal-flecks" patternUnits="userSpaceOnUse" width="1.6" height="1.6" patternTransform="rotate(-28)">'
+  + '<ellipse cx="0.35" cy="0.3" rx="0.42" ry="0.2" fill="url(#mat-opal-glow-a)"/>'
+  + '<ellipse cx="1.2" cy="0.55" rx="0.38" ry="0.22" fill="url(#mat-opal-glow-b)"/>'
+  + '<ellipse cx="0.6" cy="1.1" rx="0.45" ry="0.2" fill="url(#mat-opal-glow-c)"/>'
+  + '<ellipse cx="1.45" cy="1.4" rx="0.35" ry="0.2" fill="url(#mat-opal-glow-d)"/>'
+  + '<ellipse cx="0" cy="1.45" rx="0.3" ry="0.16" fill="url(#mat-opal-glow-b)"/>'
+  + '<ellipse cx="0.95" cy="0.1" rx="0.08" ry="0.025" fill="#fff" fill-opacity="0.75"/>'
+  + '<ellipse cx="0.25" cy="0.8" rx="0.06" ry="0.02" fill="#fff" fill-opacity="0.6"/>'
+  + '</pattern>'
+  // Titanium: metal cepillado (vetas finas en diagonal) y reflejos satinados en bandas.
+  + '<pattern id="mat-brushed" patternUnits="userSpaceOnUse" width="0.21" height="1" patternTransform="rotate(-24)">'
+  + '<rect x="0" width="0.012" height="1" fill="#fff" fill-opacity="0.2"/>'
+  + '<rect x="0.045" width="0.008" height="1" fill="#000" fill-opacity="0.22"/>'
+  + '<rect x="0.09" width="0.016" height="1" fill="#fff" fill-opacity="0.11"/>'
+  + '<rect x="0.14" width="0.007" height="1" fill="#fff" fill-opacity="0.24"/>'
+  + '<rect x="0.17" width="0.012" height="1" fill="#000" fill-opacity="0.15"/>'
+  + '</pattern>'
+  + '<linearGradient id="mat-satin" x1="0" y1="0" x2="1" y2="1">'
+  + '<stop offset="0.1" stop-color="#fff" stop-opacity="0"/><stop offset="0.24" stop-color="#fff" stop-opacity="0.34"/>'
+  + '<stop offset="0.36" stop-color="#fff" stop-opacity="0"/><stop offset="0.52" stop-color="#000" stop-opacity="0.16"/>'
+  + '<stop offset="0.66" stop-color="#fff" stop-opacity="0"/><stop offset="0.78" stop-color="#fff" stop-opacity="0.26"/>'
+  + '<stop offset="0.9" stop-color="#fff" stop-opacity="0"/>'
+  + '</linearGradient>'
+  // Hologram: líneas de escaneo luminosas y trazos de datos.
+  + '<pattern id="mat-scan" patternUnits="userSpaceOnUse" width="1" height="0.125">'
+  + '<rect width="1" height="0.034" fill="#fff" fill-opacity="0.75"/></pattern>'
+  + '<pattern id="mat-holo-dash" patternUnits="userSpaceOnUse" width="1" height="1">'
+  + '<rect x="0.14" y="0.12" width="0.24" height="0.028" fill="#fff" fill-opacity="0.95"/>'
+  + '<rect x="0.58" y="0.495" width="0.16" height="0.028" fill="#fff" fill-opacity="0.8"/>'
+  + '<rect x="0.26" y="0.745" width="0.1" height="0.028" fill="#fff" fill-opacity="0.7"/>'
+  + '</pattern>'
+  // Ceramic: esmalte brillante (reflejo blanco nítido arriba a la izquierda).
+  + '<linearGradient id="mat-glaze" x1="0" y1="0" x2="1" y2="1">'
+  + '<stop offset="0" stop-color="#fff" stop-opacity="0.85"/><stop offset="0.07" stop-color="#fff" stop-opacity="0.5"/>'
+  + '<stop offset="0.12" stop-color="#fff" stop-opacity="0"/><stop offset="0.86" stop-color="#000" stop-opacity="0"/>'
+  + '<stop offset="1" stop-color="#000" stop-opacity="0.18"/>'
+  + '</linearGradient>'
+  // Piezas fijas en materiales claros: escarcha en dos tonos (se ve sobre cuerpos claros u opacos).
+  + '<pattern id="pz-frost-2" patternUnits="userSpaceOnUse" width="0.22" height="0.22" patternTransform="rotate(45)">'
+  + '<rect width="0.07" height="0.22" fill="#fff" fill-opacity="0.5"/><rect x="0.07" width="0.035" height="0.22" fill="#0b0e1c" fill-opacity="0.35"/></pattern>';
+
+/**
  * Definiciones compartidas (un solo elemento oculto): degradados de las piezas de cristal
  * (sombreado, brillo superior, bisel iluminado y reflejo, en blanco y negro para servir a cualquier
  * color) y la trama del holograma.
@@ -91,6 +160,7 @@ export const PRISM_DEFS = '<svg class="prism-defs" width="0" height="0" aria-hid
   + '<linearGradient id="holo-body" x1="0" y1="0" x2="0" y2="1">'
   + '<stop offset="0" stop-color="#bdf6ff" stop-opacity="0.36"/><stop offset="1" stop-color="#4de8ff" stop-opacity="0.14"/>'
   + '</linearGradient>'
+  + MATERIAL_DEFS
   + '</defs></svg>';
 
 // ---------- Fondo «Refraction» ----------
@@ -140,12 +210,25 @@ const RAYS = [
   [[0.44, 1], [1, 0.64], 3], [[0, 0.42], [0.3, 0.13], 2], [[0.86, 0.15], [1, 0.3], 4],
 ];
 
+/** Fondos disponibles (R4.2): el original y los de la Colección. */
+export const BACKDROP_THEMES = Object.freeze(['refraction', 'obsidian', 'spectrum', 'aurora']);
+
 /**
- * Dibuja el fondo en un contexto 2D de w × h píxeles CSS: degradado oscuro con profundidad,
- * placas de cristal facetado en los bordes y refracciones de luz de colores concentradas en
- * ellos (el centro queda oscuro y despejado). Exportado para las pruebas.
+ * Dibuja el fondo `theme` en un contexto 2D de w × h píxeles CSS. Todos dejan el centro oscuro
+ * y despejado (la zona del tablero) y concentran la luz en los bordes. Exportado para las pruebas.
  */
-export function drawBackdrop(ctx, w, h) {
+export function drawBackdrop(ctx, w, h, theme = 'refraction') {
+  if (theme === 'obsidian') return drawObsidianDepths(ctx, w, h);
+  if (theme === 'spectrum') return drawSpectrumVeil(ctx, w, h);
+  if (theme === 'aurora') return drawAuroraChamber(ctx, w, h);
+  return drawRefraction(ctx, w, h);
+}
+
+/**
+ * «Refraction» (original): degradado oscuro con profundidad, placas de cristal facetado en los
+ * bordes y refracciones de luz de colores concentradas en ellos.
+ */
+function drawRefraction(ctx, w, h) {
   const random = rng(7341);
   const s = Math.min(w, h);
   const cx = w / 2;
@@ -272,15 +355,243 @@ export function drawBackdrop(ctx, w, h) {
   ctx.globalAlpha = 1;
 }
 
-// Último fondo dibujado (por tamaño): al volver a montar la interfaz con la misma ventana se
-// copia en lugar de dibujarse otra vez.
+// ---------- Fondos de la Colección (R4.2) ----------
+
+const hexA = (hex, a) => `${hex}${Math.round(Math.max(0, Math.min(1, a)) * 255).toString(16).padStart(2, '0')}`;
+
+/** Centro oscuro y despejado (común a todos los fondos) y polvo de luz cerca de los bordes. */
+function calmCentre(ctx, w, h, tint, lights, random) {
+  const cx = w / 2;
+  const cy = h * 0.46;
+  const calm = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.5);
+  calm.addColorStop(0, `rgba(${tint}, 0.8)`);
+  calm.addColorStop(0.55, `rgba(${tint}, 0.42)`);
+  calm.addColorStop(1, `rgba(${tint}, 0)`);
+  ctx.fillStyle = calm;
+  ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 70; i++) {
+    const x = random() * w;
+    const y = random() * h;
+    const edge = Math.max(Math.abs(x / w - 0.5), Math.abs(y / h - 0.5)) * 2;
+    if (edge < 0.64) continue;
+    ctx.fillStyle = lights[Math.floor(random() * lights.length)];
+    ctx.globalAlpha = 0.15 + random() * 0.45;
+    ctx.fillRect(Math.round(x), Math.round(y), 1, 1);
+  }
+  ctx.globalAlpha = 1;
+}
+
+/** Destello suave (sin shadowBlur). */
+function glow(ctx, x, y, r, color, alpha) {
+  const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+  g.addColorStop(0, hexA(color, alpha));
+  g.addColorStop(0.35, hexA(color, alpha * 0.35));
+  g.addColorStop(1, hexA(color, 0));
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+}
+
+// Obsidian Depths: esquirlas de cristal oscuro en los bordes, con filos blancos y reflejos violetas.
+const SHARDS = [
+  { pts: [[0, 0], [0.55, 0], [0.18, 0.2], [0, 0.3]], a: 0.9 },
+  { pts: [[0.18, 0.2], [0.55, 0], [0.42, 0.1]], a: 0.6 },
+  { pts: [[1, 0], [1, 0.34], [0.82, 0.12], [0.66, 0]], a: 0.85 },
+  { pts: [[0, 0.42], [0.08, 0.55], [0, 0.66]], a: 0.6 },
+  { pts: [[1, 0.46], [0.92, 0.6], [1, 0.72]], a: 0.6 },
+  { pts: [[0, 1], [0, 0.7], [0.2, 0.86], [0.46, 1]], a: 0.9 },
+  { pts: [[1, 1], [0.5, 1], [0.8, 0.86], [1, 0.62]], a: 0.9 },
+  { pts: [[0.8, 0.86], [1, 0.62], [0.9, 0.78]], a: 0.55 },
+];
+function drawObsidianDepths(ctx, w, h) {
+  const random = rng(2207);
+  const P = ([x, y]) => [x * w, y * h];
+  const base = ctx.createRadialGradient(w / 2, h * 0.46, 0, w / 2, h * 0.46, Math.hypot(w, h) * 0.6);
+  base.addColorStop(0, '#0b0a16');
+  base.addColorStop(0.65, '#07060f');
+  base.addColorStop(1, '#020205');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, w, h);
+  // Esquirlas: cuerpo de cristal oscuro con un plano de luz violeta y el filo iluminado.
+  for (const { pts, a } of SHARDS) {
+    const ps = pts.map(P);
+    const g = ctx.createLinearGradient(...ps[0], ...ps[Math.floor(ps.length / 2)]);
+    g.addColorStop(0, `rgba(78, 58, 124, ${a})`);
+    g.addColorStop(0.35, `rgba(30, 22, 50, ${a})`);
+    g.addColorStop(1, `rgba(8, 7, 14, ${a})`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ps.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const { pts } of SHARDS) {
+    const ps = pts.map(P);
+    for (let i = 0; i < ps.length; i++) {
+      const [x0, y0] = ps[i];
+      const [x1, y1] = ps[(i + 1) % ps.length];
+      // Solo los filos interiores (no los bordes de la pantalla).
+      if ((x0 === x1 && (x0 === 0 || x0 === w)) || (y0 === y1 && (y0 === 0 || y0 === h))) continue;
+      const e = ctx.createLinearGradient(x0, y0, x1, y1);
+      const mid = 0.25 + random() * 0.5;
+      e.addColorStop(0, 'rgba(255, 255, 255, 0)');
+      e.addColorStop(mid, 'rgba(236, 226, 255, 0.85)');
+      e.addColorStop(1, 'rgba(178, 123, 255, 0.05)');
+      ctx.strokeStyle = e;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+      ctx.globalAlpha = 0.12;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#b27bff';
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+  }
+  const s = Math.min(w, h);
+  glow(ctx, w * 0.12, h * 0.1, s * 0.34, '#b27bff', 0.32);
+  glow(ctx, w * 0.9, h * 0.9, s * 0.36, '#8f5cff', 0.34);
+  glow(ctx, w * 0.06, h * 0.92, s * 0.22, '#e3d8ff', 0.18);
+  glow(ctx, w * 0.94, h * 0.12, s * 0.2, '#c9a6ff', 0.2);
+  ctx.restore();
+  calmCentre(ctx, w, h, '5, 4, 10', ['#b27bff', '#e3d8ff', '#8f5cff'], random);
+}
+
+// Spectrum Veil: velos de luz prismática que entran por dos esquinas en ondas suaves.
+const VEILS = [
+  { from: [-0.05, 0.3], c1: [0.2, 0.02], c2: [0.45, 0.1], to: [0.75, -0.05], start: 0 },
+  { from: [-0.05, 0.42], c1: [0.12, 0.16], c2: [0.3, 0.02], to: [0.5, -0.05], start: 2 },
+  { from: [1.05, 0.68], c1: [0.8, 0.98], c2: [0.55, 0.9], to: [0.25, 1.05], start: 3 },
+  { from: [1.05, 0.58], c1: [0.88, 0.84], c2: [0.7, 1.0], to: [0.45, 1.05], start: 1 },
+];
+function drawSpectrumVeil(ctx, w, h) {
+  const random = rng(4519);
+  const P = ([x, y]) => [x * w, y * h];
+  const base = ctx.createRadialGradient(w / 2, h * 0.46, 0, w / 2, h * 0.46, Math.hypot(w, h) * 0.6);
+  base.addColorStop(0, '#0c0e22');
+  base.addColorStop(0.6, '#080a18');
+  base.addColorStop(1, '#04050b');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, w, h);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const s = Math.min(w, h);
+  for (const { from, c1, c2, to, start } of VEILS) {
+    const [a, b, c, d] = [from, c1, c2, to].map(P);
+    // Cinco franjas del espectro, paralelas y cada vez más finas, con un halo ancho.
+    for (let k = 0; k < 5; k++) {
+      const color = SPECTRUM[(start + k) % SPECTRUM.length];
+      const off = (k - 2) * Math.max(3, s * 0.011);
+      const g = ctx.createLinearGradient(...a, ...d);
+      g.addColorStop(0, hexA(color, 0));
+      g.addColorStop(0.45, hexA(color, 0.9));
+      g.addColorStop(1, hexA(color, 0));
+      ctx.strokeStyle = g;
+      ctx.beginPath();
+      ctx.moveTo(a[0], a[1] + off);
+      ctx.bezierCurveTo(b[0], b[1] + off, c[0], c[1] + off, d[0], d[1] + off);
+      ctx.globalAlpha = 0.14;
+      ctx.lineWidth = 12;
+      ctx.stroke();
+      ctx.globalAlpha = 0.85;
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+    }
+    const band = ctx.createLinearGradient(...a, ...d);
+    band.addColorStop(0, 'rgba(178, 123, 255, 0)');
+    band.addColorStop(0.5, 'rgba(178, 123, 255, 0.16)');
+    band.addColorStop(1, 'rgba(178, 123, 255, 0)');
+    ctx.strokeStyle = band;
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = s * 0.09;
+    ctx.beginPath(); ctx.moveTo(...a); ctx.bezierCurveTo(...b, ...c, ...d); ctx.stroke();
+  }
+  glow(ctx, w * 0.08, h * 0.2, s * 0.3, '#4de8ff', 0.22);
+  glow(ctx, w * 0.95, h * 0.85, s * 0.32, '#ff5fd2', 0.24);
+  glow(ctx, w * 0.6, h * 0.02, s * 0.2, '#ffc94d', 0.16);
+  ctx.restore();
+  calmCentre(ctx, w, h, '7, 8, 18', SPECTRUM, random);
+}
+
+// Aurora Chamber: cortinas de aurora (verde, turquesa y violeta) arriba y su reflejo abajo, con
+// placas de cristal tenues en los lados. Cada cortina es un velo suave (franja con degradado) y
+// muchos pliegues verticales tenues que siguen su onda.
+const CURTAINS = [
+  { color: '#3dffb0', y: 0.2, amp: 0.05, freq: 1.7, phase: 0.4, alpha: 0.5, height: 0.15 },
+  { color: '#4de8ff', y: 0.13, amp: 0.04, freq: 2.6, phase: 1.9, alpha: 0.32, height: 0.11 },
+  { color: '#a06bff', y: 0.08, amp: 0.035, freq: 1.3, phase: 2.8, alpha: 0.4, height: 0.09 },
+];
+function drawAuroraChamber(ctx, w, h) {
+  const random = rng(8861);
+  const base = ctx.createRadialGradient(w / 2, h * 0.46, 0, w / 2, h * 0.46, Math.hypot(w, h) * 0.6);
+  base.addColorStop(0, '#08141f');
+  base.addColorStop(0.6, '#061019');
+  base.addColorStop(1, '#03070c');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, w, h);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const curtain = ({ color, y, amp, freq, phase, alpha, height }, flip) => {
+    const steps = 48;
+    const edgeY = (t) => (y + amp * Math.sin(t * Math.PI * freq + phase) + amp * 0.4 * Math.sin(t * Math.PI * freq * 2.7 + phase * 1.3)) * h;
+    const at = (yy) => (flip ? h - yy : yy);
+    const len = height * h;
+    // Pliegues: trazos verticales tenues, más largos y brillantes en las crestas de la onda.
+    const folds = Math.round(w / 3);
+    for (let i = 0; i < folds; i++) {
+      const t = (i + random()) / folds;
+      const x = t * w;
+      const ye = edgeY(t);
+      const k = 0.5 + 0.5 * Math.sin(t * Math.PI * freq * 3.1 + phase * 2);
+      const l = len * (0.45 + 0.75 * k * random());
+      const g = ctx.createLinearGradient(x, at(ye), x, at(ye - l));
+      g.addColorStop(0, hexA(color, alpha * (0.25 + 0.45 * k)));
+      g.addColorStop(0.25, hexA(color, alpha * (0.15 + 0.3 * k)));
+      g.addColorStop(1, hexA(color, 0));
+      ctx.strokeStyle = g;
+      ctx.lineWidth = 2 + random() * 3;
+      ctx.beginPath(); ctx.moveTo(x, at(ye)); ctx.lineTo(x, at(ye - l)); ctx.stroke();
+    }
+    // Filo inferior de la cortina: una línea de luz suave a lo largo de la onda.
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      if (i) ctx.lineTo(t * w, at(edgeY(t))); else ctx.moveTo(0, at(edgeY(0)));
+    }
+    ctx.strokeStyle = hexA(color, alpha * 0.18);
+    ctx.lineWidth = 16;
+    ctx.stroke();
+    ctx.strokeStyle = hexA(color, alpha * 0.55);
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  };
+  for (const c of CURTAINS) curtain(c, false);
+  for (const c of CURTAINS) curtain({ ...c, alpha: c.alpha * 0.6, y: c.y * 0.75, height: c.height * 0.8 }, true);
+  // Placas de cristal tenues en los lados (filos azulados).
+  ctx.strokeStyle = 'rgba(150, 240, 255, 0.2)';
+  ctx.lineWidth = 1;
+  for (const pts of [[[0, 0.36], [0.14, 0.48], [0, 0.6]], [[1, 0.4], [0.86, 0.52], [1, 0.64]], [[0, 0.62], [0.07, 0.7], [0, 0.76]], [[1, 0.28], [0.93, 0.34], [1, 0.4]]]) {
+    ctx.beginPath();
+    pts.forEach(([x, yy], i) => (i ? ctx.lineTo(x * w, yy * h) : ctx.moveTo(x * w, yy * h)));
+    ctx.stroke();
+  }
+  const s = Math.min(w, h);
+  glow(ctx, w * 0.2, h * 0.08, s * 0.45, '#3dffb0', 0.16);
+  glow(ctx, w * 0.85, h * 0.05, s * 0.35, '#a06bff', 0.16);
+  glow(ctx, w * 0.8, h * 0.96, s * 0.38, '#a06bff', 0.18);
+  glow(ctx, w * 0.15, h * 0.97, s * 0.3, '#3dffb0', 0.12);
+  ctx.restore();
+  calmCentre(ctx, w, h, '4, 10, 15', ['#3dffb0', '#4de8ff', '#a06bff'], random);
+}
+// Último fondo dibujado (por tema y tamaño): al volver a montar la interfaz con la misma ventana
+// se copia en lugar de dibujarse otra vez.
 let cached = null;
 
 /**
  * Mantiene el fondo dibujado en `canvas` (fijo, detrás de la interfaz). Se redibuja solo al
  * cambiar el tamaño de la ventana. Devuelve la función para desconectarlo.
  */
-export function attachBackdrop(canvas) {
+export function attachBackdrop(canvas, theme = () => 'refraction') {
   const win = canvas.ownerDocument.defaultView;
   let timer = 0;
   const paint = () => {
@@ -292,12 +603,13 @@ export function attachBackdrop(canvas) {
     canvas.height = Math.round(h * dpr);
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
-    const key = `${w}x${h}@${dpr}`;
+    const name = theme();
+    const key = `${name}:${w}x${h}@${dpr}`;
     if (cached?.key === key) {
       ctx.drawImage(cached.canvas, 0, 0);
     } else {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawBackdrop(ctx, w, h);
+      drawBackdrop(ctx, w, h, name);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       const copy = canvas.ownerDocument.createElement('canvas');
       copy.width = canvas.width;
@@ -306,6 +618,7 @@ export function attachBackdrop(canvas) {
       cached = { key, canvas: copy };
     }
     canvas.dataset.painted = `${w}x${h}`;
+    canvas.dataset.theme = name;
   };
   const onResize = () => {
     win.clearTimeout(timer);
@@ -313,8 +626,10 @@ export function attachBackdrop(canvas) {
   };
   paint();
   win.addEventListener('resize', onResize);
-  return () => {
+  const detach = () => {
     win.clearTimeout(timer);
     win.removeEventListener('resize', onResize);
   };
+  detach.repaint = paint; // al equipar otro fondo (R4.2)
+  return detach;
 }
