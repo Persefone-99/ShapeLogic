@@ -79,6 +79,8 @@ export const STRINGS = Object.freeze({
     'settings.on': 'Sí',
     'settings.off': 'No',
     'settings.language': 'Idioma',
+    'settings.display': 'Pantalla',
+    'settings.decor': 'Animaciones decorativas',
     'abilities.group': 'Habilidades',
     'ability.scanner': 'Escáner',
     'ability.protection': 'Protección',
@@ -172,6 +174,9 @@ export const STRINGS = Object.freeze({
     'collection.cancel': 'Cancelar',
     'collection.bought': '{name} adquirido',
     'collection.test': 'Modo prueba: no se compra ni se guarda nada.',
+    'collection.prism': 'Prism Collection',
+    'collection.animated': 'Animado',
+    'collection.itemPrism': '{name}, Prism Collection, animado, {price} Fragmentos, {state}',
   },
   en: {
     'menu.subtitle': 'Remove pieces and let gravity form the shape',
@@ -242,6 +247,8 @@ export const STRINGS = Object.freeze({
     'settings.on': 'On',
     'settings.off': 'Off',
     'settings.language': 'Language',
+    'settings.display': 'Display',
+    'settings.decor': 'Decorative animations',
     'abilities.group': 'Abilities',
     'ability.scanner': 'Scanner',
     'ability.protection': 'Protection',
@@ -335,6 +342,9 @@ export const STRINGS = Object.freeze({
     'collection.cancel': 'Cancel',
     'collection.bought': '{name} owned',
     'collection.test': 'Test mode: nothing is bought or saved.',
+    'collection.prism': 'Prism Collection',
+    'collection.animated': 'Animated',
+    'collection.itemPrism': '{name}, Prism Collection, animated, {price} Fragments, {state}',
   },
 });
 

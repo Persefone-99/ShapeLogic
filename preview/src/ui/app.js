@@ -1,31 +1,31 @@
 // Controlador de la interfaz: pantallas (menú, niveles, partida, ajustes y final), progreso,
 // idioma y conexión de la lógica (Game) con el dibujo y los controles.
-import { Game, STATUS } from '../core/game.js?v=c53305a';
+import { Game, STATUS } from '../core/game.js?v=f0314c3';
 import {
   continueLevel, emptyProgress, isCampaignComplete, isUnlocked, levelState, recordCompletion,
-} from '../core/progress.js?v=c53305a';
-import { attachPointerInput, cellFromPoint } from './input.js?v=c53305a';
-import { fitGrid } from './layout.js?v=c53305a';
-import { BoardView, buildShape, colorFor, fallSchedule, renderTarget } from './renderer.js?v=c53305a';
-import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=c53305a';
-import { levelStars, maxStars, starsForUndos } from '../core/stars.js?v=c53305a';
-import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=c53305a';
-import { DAILY_LEVELS } from '../core/daily-levels.js?v=c53305a';
-import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=c53305a';
+} from '../core/progress.js?v=f0314c3';
+import { attachPointerInput, cellFromPoint } from './input.js?v=f0314c3';
+import { fitGrid } from './layout.js?v=f0314c3';
+import { BoardView, buildShape, colorFor, fallSchedule, renderTarget } from './renderer.js?v=f0314c3';
+import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=f0314c3';
+import { levelStars, maxStars, starsForUndos } from '../core/stars.js?v=f0314c3';
+import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=f0314c3';
+import { DAILY_LEVELS } from '../core/daily-levels.js?v=f0314c3';
+import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=f0314c3';
 import {
   createAbilityStore, createCosmeticsStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage, TIP_IDS,
-} from './storage.js?v=c53305a';
-import { SilentAudio } from '../audio/engine.js?v=c53305a';
-import { levelMechanics } from '../core/level.js?v=c53305a';
-import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=c53305a';
+} from './storage.js?v=f0314c3';
+import { SilentAudio } from '../audio/engine.js?v=f0314c3';
+import { levelMechanics } from '../core/level.js?v=f0314c3';
+import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=f0314c3';
 import {
   ABILITY_IDS, abilitiesUsableOn, addCharges, consumeCharge, devAbilities, grantInitialCharges, markIntroSeen, UNLOCK_LEVEL,
-} from '../core/abilities.js?v=c53305a';
-import { abilityHint } from '../core/hints.js?v=c53305a';
-import { ABILITY_ICONS, ANCHOR_ICON, colorMarkIcon, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=c53305a';
-import { NoRewardedAds } from './ads.js?v=c53305a';
-import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=c53305a';
-import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=c53305a';
+} from '../core/abilities.js?v=f0314c3';
+import { abilityHint } from '../core/hints.js?v=f0314c3';
+import { ABILITY_ICONS, ANCHOR_ICON, colorMarkIcon, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=f0314c3';
+import { NoRewardedAds } from './ads.js?v=f0314c3';
+import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=f0314c3';
+import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=f0314c3';
 
 // removeMs: desaparición de la pieza; fallCellMs: caída de una casilla (la duración crece con
 // la raíz de la distancia: caída acelerada). Una caída de 8 casillas dura unos 370 ms.
@@ -37,6 +37,7 @@ const BANNER_MS = 1700;
 // (aria-label) y data-i18n-title (title). El resto se escribe al mostrar cada pantalla.
 const TEMPLATE = `
   <canvas class="backdrop" aria-hidden="true"></canvas>
+  <div class="backdrop-fx bfx" aria-hidden="true"></div>
   ${PRISM_DEFS}
   <section class="screen menu-screen" data-screen="menu" hidden>
     <div class="menu-hero">
@@ -190,6 +191,14 @@ const TEMPLATE = `
         </div>
       </section>
       <section class="settings-group">
+        <h3 class="settings-heading" data-i18n="settings.display"></h3>
+        <div class="display-toggles" role="group" data-i18n-aria="settings.display">
+          <button class="btn toggle decor-toggle" type="button" data-setting="decor" aria-pressed="true">
+            <span class="toggle-light" aria-hidden="true"></span><span data-i18n="settings.decor"></span><span class="toggle-state"></span>
+          </button>
+        </div>
+      </section>
+      <section class="settings-group">
         <h3 class="settings-heading" data-i18n="settings.language"></h3>
         <div class="language-options" role="radiogroup" data-i18n-aria="settings.language">
           ${LANGUAGES.map((lang) => `
@@ -323,7 +332,8 @@ export class App {
     // Material y fondo equipados (variables CSS heredadas por todas las piezas y el tablero).
     this.#applyCosmetics(false);
     // Fondo (Canvas): se dibuja una vez por fondo y tamaño de ventana.
-    this.detachBackdrop = attachBackdrop(root.querySelector('.backdrop'), () => this.cosmetics.backdrop);
+    // Prism Collection (R5.3): capas animadas del fondo, dibujadas una vez; las mueve CSS.
+    this.detachBackdrop = attachBackdrop(root.querySelector('.backdrop'), () => this.cosmetics.backdrop, root.querySelector('.backdrop-fx'));
     const $ = (sel) => root.querySelector(sel);
     this.els = {
       screens: [...root.querySelectorAll('.screen')],
@@ -458,24 +468,29 @@ export class App {
     return translate(this.lang, key, params);
   }
 
-  // ---------- Ajustes (audio e idioma) ----------
+  // ---------- Ajustes (audio, animaciones decorativas e idioma) ----------
 
-  /** Activa o desactiva la música (`music`) o los efectos (`sfx`) y guarda la preferencia. */
+  /**
+   * Activa o desactiva la música (`music`), los efectos (`sfx`) o las animaciones decorativas
+   * de la Prism Collection (`decor`, R5.3) y guarda la preferencia.
+   */
   setAudioSetting(name, on) {
-    if (name !== 'music' && name !== 'sfx') return;
+    if (name !== 'music' && name !== 'sfx' && name !== 'decor') return;
     this.applyAudioSettings(this.settings.set({ [name]: on }));
   }
 
-  applyAudioSettings({ music, sfx }) {
+  applyAudioSettings({ music, sfx, decor = true }) {
     this.audio.setMusic(music);
     this.audio.setSfx(sfx);
     this.root.dataset.music = String(music);
     this.root.dataset.sfx = String(sfx);
+    // Sin animaciones decorativas, los materiales y fondos animados quedan con su acabado estático.
+    this.root.dataset.decor = String(decor);
     this.#renderAudioToggles();
   }
 
   #renderAudioToggles() {
-    const values = { music: this.root.dataset.music === 'true', sfx: this.root.dataset.sfx === 'true' };
+    const values = { music: this.root.dataset.music === 'true', sfx: this.root.dataset.sfx === 'true', decor: this.root.dataset.decor === 'true' };
     for (const btn of this.root.querySelectorAll('.toggle[data-setting]')) {
       const value = values[btn.dataset.setting];
       btn.setAttribute('aria-pressed', String(value));
@@ -562,6 +577,8 @@ export class App {
   /** Pestaña o aplicación oculta o visible otra vez (visibilitychange). */
   setPageHidden(hidden) {
     this.audio.setHidden(hidden);
+    // Las animaciones decorativas se detienen mientras la página está oculta (R5.3).
+    this.root.dataset.hidden = String(hidden);
     // Reto diario: al ocultarse, se pausa (y el cronómetro se detiene).
     if (hidden && this.daily?.since != null) this.pause();
   }

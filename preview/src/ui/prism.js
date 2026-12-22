@@ -210,8 +210,8 @@ const RAYS = [
   [[0.44, 1], [1, 0.64], 3], [[0, 0.42], [0.3, 0.13], 2], [[0.86, 0.15], [1, 0.3], 4],
 ];
 
-/** Fondos disponibles (R4.2): el original y los de la Colección. */
-export const BACKDROP_THEMES = Object.freeze(['refraction', 'obsidian', 'spectrum', 'aurora']);
+/** Fondos disponibles (R4.2): el original y los de la Colección (R5.3: y la Prism Collection). */
+export const BACKDROP_THEMES = Object.freeze(['refraction', 'obsidian', 'spectrum', 'aurora', 'eclipse', 'abyss', 'fractured']);
 
 /**
  * Dibuja el fondo `theme` en un contexto 2D de w × h píxeles CSS. Todos dejan el centro oscuro
@@ -221,6 +221,9 @@ export function drawBackdrop(ctx, w, h, theme = 'refraction') {
   if (theme === 'obsidian') return drawObsidianDepths(ctx, w, h);
   if (theme === 'spectrum') return drawSpectrumVeil(ctx, w, h);
   if (theme === 'aurora') return drawAuroraChamber(ctx, w, h);
+  if (theme === 'eclipse') return drawEclipse(ctx, w, h);
+  if (theme === 'abyss') return drawAbyss(ctx, w, h);
+  if (theme === 'fractured') return drawFractured(ctx, w, h);
   return drawRefraction(ctx, w, h);
 }
 
@@ -583,15 +586,333 @@ function drawAuroraChamber(ctx, w, h) {
   ctx.restore();
   calmCentre(ctx, w, h, '4, 10, 15', ['#3dffb0', '#4de8ff', '#a06bff'], random);
 }
+// ---------- Prism Collection (R5.3): fondos animados ----------
+// Cada fondo tiene una base estática (Canvas, como los demás) y una o dos capas decorativas que se
+// dibujan UNA sola vez en lienzos propios (paintBackdropFx). El movimiento lo hace CSS solo con
+// transform y opacidad (css/style.css, «Prism Collection»): nada se vuelve a dibujar mientras se
+// anima. Con las animaciones desactivadas, las capas quedan quietas (acabado estático).
+
+/** Halo de Eclipse: centro y radio (alrededor de la zona de juego, fuera del tablero). */
+const eclipseGeo = (w, h) => ({ cx: w / 2, cy: h * 0.46, r: Math.hypot(w, h) * 0.39 });
+
+/** Eclipse: corona violeta tenue y un anillo fino alrededor de la zona de juego. */
+function drawEclipse(ctx, w, h) {
+  const random = rng(5113);
+  const { cx, cy, r } = eclipseGeo(w, h);
+  const s = Math.min(w, h);
+  const base = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.hypot(w, h) * 0.6);
+  base.addColorStop(0, '#0b0a1c');
+  base.addColorStop(0.6, '#080716');
+  base.addColorStop(1, '#030209');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, w, h);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const corona = ctx.createRadialGradient(cx, cy, r * 0.84, cx, cy, r * 1.25);
+  corona.addColorStop(0, 'rgba(120, 90, 255, 0)');
+  corona.addColorStop(0.3, 'rgba(140, 104, 255, 0.2)');
+  corona.addColorStop(0.55, 'rgba(178, 123, 255, 0.08)');
+  corona.addColorStop(1, 'rgba(120, 90, 255, 0)');
+  ctx.fillStyle = corona;
+  ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = 'rgba(196, 168, 255, 0.24)';
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
+  glow(ctx, w * 0.08, h * 0.06, s * 0.42, '#6f8dff', 0.22);
+  glow(ctx, w * 0.94, h * 0.95, s * 0.44, '#b27bff', 0.26);
+  glow(ctx, w * 0.9, h * 0.04, s * 0.22, '#e3d8ff', 0.12);
+  glow(ctx, w * 0.1, h * 0.97, s * 0.24, '#8f5cff', 0.16);
+  ctx.restore();
+  calmCentre(ctx, w, h, '6, 5, 15', ['#b27bff', '#6f8dff', '#e3d8ff'], random);
+}
+
+/** Arcos de luz del halo (lienzo cuadrado de lado S, centrado), con los extremos difuminados. */
+function haloArcs(ctx, S, r, arcs) {
+  const c = S / 2;
+  ctx.globalCompositeOperation = 'lighter';
+  for (const { from, len, color, core, width, alpha } of arcs) {
+    const n = 72;
+    for (let i = 0; i < n; i++) {
+      const t0 = i / n;
+      const t1 = (i + 1) / n;
+      const k = Math.sin((Math.PI * (t0 + t1)) / 2) ** 1.6;
+      const a0 = ((from + len * t0) * Math.PI) / 180;
+      const a1 = ((from + len * t1) * Math.PI) / 180;
+      ctx.beginPath(); ctx.arc(c, c, r, a0, a1 + 0.002);
+      ctx.strokeStyle = hexA(color, alpha * 0.12 * k); ctx.lineWidth = width * 10; ctx.stroke();
+      ctx.strokeStyle = hexA(color, alpha * 0.34 * k); ctx.lineWidth = width * 3; ctx.stroke();
+      ctx.strokeStyle = hexA(core, alpha * k); ctx.lineWidth = width; ctx.stroke();
+    }
+  }
+}
+
+/** Abyss: profundidad turquesa con un velo de luz en los bordes superior e inferior. */
+function drawAbyss(ctx, w, h) {
+  const random = rng(6271);
+  const s = Math.min(w, h);
+  const base = ctx.createRadialGradient(w / 2, h * 0.46, 0, w / 2, h * 0.46, Math.hypot(w, h) * 0.6);
+  base.addColorStop(0, '#051219');
+  base.addColorStop(0.6, '#041019');
+  base.addColorStop(1, '#01060a');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, w, h);
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const [y, flip] of [[0, false], [h, true]]) {
+    const g = ctx.createLinearGradient(0, y, 0, flip ? h * 0.8 : h * 0.2);
+    g.addColorStop(0, 'rgba(32, 190, 200, 0.2)');
+    g.addColorStop(1, 'rgba(32, 190, 200, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+  }
+  causticLines(ctx, w, h, random, { lines: 2, colors: ['#2ee6d6'], alpha: 0.3, depthMax: 0.12 });
+  glow(ctx, w * 0.15, h * 0.04, s * 0.5, '#1fb5c9', 0.2);
+  glow(ctx, w * 0.85, h * 0.97, s * 0.5, '#1fb5c9', 0.22);
+  glow(ctx, w * 0.9, h * 0.08, s * 0.3, '#4de8ff', 0.12);
+  ctx.restore();
+  calmCentre(ctx, w, h, '3, 10, 14', ['#2ee6d6', '#4de8ff', '#8ff7ff'], random);
+}
+
+/**
+ * Reflejos ondulantes cerca de los bordes superior e inferior: velos casi paralelos (la misma
+ * onda con poca variación), más brillantes junto al borde.
+ */
+function causticLines(ctx, w, h, random, { lines, colors, alpha, depthMax = 0.1 }) {
+  ctx.lineCap = 'round';
+  const f = ((1 + random() * 0.6) * Math.PI * 2) / w;
+  for (const flip of [false, true]) {
+    for (let i = 0; i < lines; i++) {
+      const depth = 0.01 + ((i + random() * 0.6) / lines) * depthMax;
+      const k = Math.max(0.3, 1 - depth / (depthMax * 1.4));
+      const amp = (0.012 + random() * 0.014) * h;
+      const f2 = f * (1.8 + random() * 0.4);
+      const ph = random() * Math.PI * 2;
+      const at = (x) => {
+        const y = depth * h + amp * Math.sin(x * f + ph) + amp * 0.4 * Math.sin(x * f2 + ph * 1.7);
+        return flip ? h - y : y;
+      };
+      const color = colors[i % colors.length];
+      const g = ctx.createLinearGradient(0, 0, w, 0);
+      const mid = 0.2 + random() * 0.6;
+      g.addColorStop(0, hexA(color, 0));
+      g.addColorStop(Math.max(0.05, mid - 0.25), hexA(color, alpha * k * 0.5));
+      g.addColorStop(mid, hexA(color, alpha * k));
+      g.addColorStop(Math.min(0.95, mid + 0.3), hexA(color, alpha * k * 0.35));
+      g.addColorStop(1, hexA(color, 0));
+      ctx.beginPath();
+      for (let j = 0; j <= 56; j++) {
+        const x = (j / 56) * w;
+        if (j) ctx.lineTo(x, at(x)); else ctx.moveTo(x, at(x));
+      }
+      ctx.strokeStyle = g;
+      ctx.globalAlpha = 0.16; ctx.lineWidth = 20; ctx.stroke();
+      ctx.globalAlpha = 0.32; ctx.lineWidth = 6; ctx.stroke();
+      ctx.globalAlpha = 0.8; ctx.lineWidth = 1.1; ctx.stroke();
+    }
+  }
+}
+
+// Fractured Reality: cristales facetados en las esquinas con filos que dispersan la luz.
+const FRACTURE = [
+  { pts: [[0, 0], [0.4, 0], [0.12, 0.09], [0, 0.22]], a: 0.85 },
+  { pts: [[0.12, 0.09], [0.4, 0], [0.26, 0.06]], a: 0.5 },
+  { pts: [[1, 0], [1, 0.28], [0.9, 0.08], [0.7, 0]], a: 0.85 },
+  { pts: [[0.9, 0.08], [1, 0.28], [0.95, 0.19]], a: 0.5 },
+  { pts: [[1, 0.31], [0.93, 0.37], [1, 0.43]], a: 0.55 },
+  { pts: [[0, 0.56], [0.055, 0.61], [0, 0.68]], a: 0.5 },
+  { pts: [[0, 1], [0, 0.8], [0.11, 0.9], [0.32, 1]], a: 0.85 },
+  { pts: [[1, 1], [0.66, 1], [0.9, 0.9], [1, 0.75]], a: 0.85 },
+];
+/** Filos interiores de los cristales (sin los bordes de la pantalla), en píxeles. */
+function fractureEdges(w, h) {
+  const edges = [];
+  for (const { pts } of FRACTURE) {
+    const ps = pts.map(([x, y]) => [x * w, y * h]);
+    for (let i = 0; i < ps.length; i++) {
+      const a = ps[i];
+      const b = ps[(i + 1) % ps.length];
+      if ((a[0] === b[0] && (a[0] === 0 || a[0] === w)) || (a[1] === b[1] && (a[1] === 0 || a[1] === h))) continue;
+      edges.push([a, b]);
+    }
+  }
+  return edges;
+}
+/** Línea con dispersión: núcleo blanco y franjas cian, magenta y ámbar desplazadas. */
+function spectralLine(ctx, [x0, y0], [x1, y1], alpha, from = 0, to = 1) {
+  const len = Math.hypot(x1 - x0, y1 - y0) || 1;
+  const [nx, ny] = [-(y1 - y0) / len, (x1 - x0) / len];
+  const fringes = [['#4de8ff', -1.8], ['#ff5fd2', 1.6], ['#ffc94d', 3], ['#ffffff', 0]];
+  for (const [color, off] of fringes) {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(from, hexA(color, 0));
+    g.addColorStop((from + to) / 2, hexA(color, alpha * (color === '#ffffff' ? 0.9 : 0.7)));
+    g.addColorStop(to, hexA(color, 0));
+    ctx.strokeStyle = g;
+    ctx.lineWidth = color === '#ffffff' ? 1 : 1.3;
+    ctx.beginPath();
+    ctx.moveTo(x0 + nx * off, y0 + ny * off);
+    ctx.lineTo(x1 + nx * off, y1 + ny * off);
+    ctx.stroke();
+  }
+}
+function drawFractured(ctx, w, h) {
+  const random = rng(3391);
+  const s = Math.min(w, h);
+  const P = ([x, y]) => [x * w, y * h];
+  const base = ctx.createRadialGradient(w / 2, h * 0.46, 0, w / 2, h * 0.46, Math.hypot(w, h) * 0.6);
+  base.addColorStop(0, '#0b0c18');
+  base.addColorStop(0.6, '#080912');
+  base.addColorStop(1, '#030308');
+  ctx.fillStyle = base;
+  ctx.fillRect(0, 0, w, h);
+  for (const { pts, a } of FRACTURE) {
+    const ps = pts.map(P);
+    const g = ctx.createLinearGradient(...ps[0], ...ps[Math.floor(ps.length / 2)]);
+    g.addColorStop(0, `rgba(70, 78, 120, ${a})`);
+    g.addColorStop(0.4, `rgba(26, 28, 48, ${a})`);
+    g.addColorStop(1, `rgba(10, 10, 18, ${a})`);
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ps.forEach((p, i) => (i ? ctx.lineTo(...p) : ctx.moveTo(...p)));
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  for (const edge of fractureEdges(w, h)) spectralLine(ctx, ...edge, 0.55, 0, 1);
+  // Filo prismático muy fino alrededor de la pantalla.
+  const rim = ctx.createLinearGradient(0, 0, w, h);
+  SPECTRUM.forEach((c, i) => rim.addColorStop(i / (SPECTRUM.length - 1), hexA(c, 0.4)));
+  ctx.strokeStyle = rim;
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(0.75, 0.75, w - 1.5, h - 1.5);
+  glow(ctx, w * 0.1, h * 0.05, s * 0.36, '#4de8ff', 0.18);
+  glow(ctx, w * 0.92, h * 0.06, s * 0.32, '#ff5fd2', 0.16);
+  glow(ctx, w * 0.08, h * 0.95, s * 0.32, '#ffc94d', 0.14);
+  glow(ctx, w * 0.92, h * 0.94, s * 0.38, '#b27bff', 0.2);
+  ctx.restore();
+  calmCentre(ctx, w, h, '6, 6, 12', SPECTRUM, random);
+}
+
+/** Refracciones de Fractured Reality: destellos cortos sobre algunos filos y estrellas de luz. */
+function fractureGlints(ctx, w, h, seed) {
+  const random = rng(seed);
+  ctx.globalCompositeOperation = 'lighter';
+  const edges = fractureEdges(w, h);
+  for (let i = 0; i < 9; i++) {
+    const [a, b] = edges[Math.floor(random() * edges.length)];
+    const t = 0.15 + random() * 0.7;
+    const span = 0.12 + random() * 0.18;
+    spectralLine(ctx, a, b, 1, Math.max(0, t - span), Math.min(1, t + span));
+    const [x, y] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+    const r = 5 + random() * 7;
+    glow(ctx, x, y, r * 2.2, SPECTRUM[Math.floor(random() * SPECTRUM.length)], 0.5);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(x - r, y); ctx.lineTo(x + r, y); ctx.moveTo(x, y - r); ctx.lineTo(x, y + r); ctx.stroke();
+  }
+}
+
+/**
+ * Capas animadas del fondo `theme` para un área de w × h: lienzos (posición y tamaño en píxeles
+ * CSS del área) que se dibujan una vez. Vacío si el fondo no es animado.
+ * @returns {{ cls: string, x: number, y: number, cw: number, ch: number, dpr: number, draw: (ctx: CanvasRenderingContext2D) => void }[]}
+ */
+export function backdropFx(theme, w, h) {
+  if (theme === 'eclipse') {
+    const { cx, cy, r } = eclipseGeo(w, h);
+    const S = Math.ceil(2 * r + 90);
+    const at = { x: cx - S / 2, y: cy - S / 2, cw: S, ch: S };
+    return [
+      { cls: 'bfx-halo', ...at, dpr: 1.5, draw: (ctx) => haloArcs(ctx, S, r, [
+        { from: 190, len: 120, color: '#b27bff', core: '#efe6ff', width: 1.6, alpha: 0.95 },
+        { from: 10, len: 120, color: '#8f6bff', core: '#e3d8ff', width: 1.6, alpha: 0.9 },
+      ]) },
+      { cls: 'bfx-halo-2', ...at, dpr: 1, alpha: 0.8, draw: (ctx) => haloArcs(ctx, S, r * 1.035, [
+        { from: 100, len: 80, color: '#6f8dff', core: '#b9c8ff', width: 1.2, alpha: 0.55 },
+        { from: 280, len: 80, color: '#4de8ff', core: '#c9f8ff', width: 1.2, alpha: 0.45 },
+      ]) },
+    ];
+  }
+  if (theme === 'abyss') {
+    const cw = w * 1.12;
+    const at = { x: -w * 0.06, y: 0, cw, ch: h, dpr: 1 };
+    return [
+      { cls: 'bfx-wave', ...at, draw: (ctx) => causticLines(ctx, cw, h, rng(7411), { lines: 2, colors: ['#3ff0dc', '#8ff7ff'], alpha: 0.6 }) },
+      { cls: 'bfx-wave-2', ...at, alpha: 0.7, draw: (ctx) => causticLines(ctx, cw, h, rng(1937), { lines: 2, colors: ['#1fb5c9', '#4de8ff'], alpha: 0.5, depthMax: 0.08 }) },
+    ];
+  }
+  if (theme === 'fractured') {
+    const at = { x: 0, y: 0, cw: w, ch: h, dpr: 1.5 };
+    return [
+      { cls: 'bfx-glint', ...at, alpha: 0.75, draw: (ctx) => fractureGlints(ctx, w, h, 811) },
+      { cls: 'bfx-glint-2', ...at, alpha: 0.45, draw: (ctx) => fractureGlints(ctx, w, h, 2459) },
+    ];
+  }
+  return [];
+}
+
+/**
+ * Acabado estático de un fondo animado: sus capas, quietas, sobre la base ya dibujada en `ctx`
+ * (miniaturas de la tienda, que nunca se animan). Misma opacidad que las capas en reposo.
+ */
+export function drawBackdropFx(ctx, w, h, theme) {
+  for (const layer of backdropFx(theme, w, h)) {
+    ctx.save();
+    ctx.translate(layer.x, layer.y);
+    ctx.globalAlpha = layer.alpha ?? 1;
+    const off = ctx.canvas.ownerDocument?.createElement('canvas');
+    if (!off) { ctx.restore(); continue; }
+    off.width = Math.ceil(layer.cw);
+    off.height = Math.ceil(layer.ch);
+    const octx = off.getContext('2d');
+    if (octx) {
+      layer.draw(octx);
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.drawImage(off, 0, 0, layer.cw, layer.ch);
+    }
+    ctx.restore();
+  }
+}
+
+const pctOf = (n) => `${Number((n * 100).toFixed(3))}%`;
+
+/**
+ * Dibuja en `container` las capas animadas del fondo (una vez por fondo y tamaño). Las capas se
+ * colocan en porcentajes del área, así que sirven igual para la ventana y para la vista previa.
+ */
+export function paintBackdropFx(container, theme, w, h, dprMax = 1) {
+  const key = `${theme}:${w}x${h}@${dprMax}`;
+  if (container.dataset.key === key) return;
+  container.dataset.key = key;
+  container.dataset.theme = theme;
+  const doc = container.ownerDocument;
+  container.replaceChildren(...backdropFx(theme, w, h).map((layer) => {
+    const canvas = doc.createElement('canvas');
+    const d = Math.min(layer.dpr, Math.max(1, dprMax));
+    canvas.width = Math.round(layer.cw * d);
+    canvas.height = Math.round(layer.ch * d);
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      ctx.setTransform(d, 0, 0, d, 0, 0);
+      layer.draw(ctx);
+    }
+    canvas.className = `bfx-layer ${layer.cls}`;
+    Object.assign(canvas.style, { left: pctOf(layer.x / w), top: pctOf(layer.y / h), width: pctOf(layer.cw / w), height: pctOf(layer.ch / h) });
+    return canvas;
+  }));
+}
+
 // Último fondo dibujado (por tema y tamaño): al volver a montar la interfaz con la misma ventana
 // se copia en lugar de dibujarse otra vez.
 let cached = null;
 
 /**
  * Mantiene el fondo dibujado en `canvas` (fijo, detrás de la interfaz). Se redibuja solo al
- * cambiar el tamaño de la ventana. Devuelve la función para desconectarlo.
+ * cambiar el tamaño de la ventana. Con `fx` (R5.3), también las capas animadas del fondo.
+ * Devuelve la función para desconectarlo.
  */
-export function attachBackdrop(canvas, theme = () => 'refraction') {
+export function attachBackdrop(canvas, theme = () => 'refraction', fx = null) {
   const win = canvas.ownerDocument.defaultView;
   let timer = 0;
   const paint = () => {
@@ -619,6 +940,7 @@ export function attachBackdrop(canvas, theme = () => 'refraction') {
     }
     canvas.dataset.painted = `${w}x${h}`;
     canvas.dataset.theme = name;
+    if (fx) paintBackdropFx(fx, name, w, h, dpr);
   };
   const onResize = () => {
     win.clearTimeout(timer);

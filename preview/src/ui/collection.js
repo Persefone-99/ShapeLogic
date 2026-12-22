@@ -4,10 +4,14 @@
 // o equipado). Al tocar uno se ve en la vista previa grande, combinado con lo elegido en la otra
 // categoría, antes de comprarlo. Comprar pide confirmación y paga con Fragmentos; equipar es
 // gratis. Los textos salen de i18n.js (`t`); los nombres de los elementos son nombres propios.
-import { CATEGORIES, cosmetic, isOwned, itemKey } from '../core/cosmetics.js?v=c53305a';
-import { buildShape, colorFor } from './renderer.js?v=c53305a';
-import { drawBackdrop } from './prism.js?v=c53305a';
-import { FRAGMENT_ICON } from './icons.js?v=c53305a';
+//
+// Prism Collection (R5.3): los elementos animados se agrupan al final de cada categoría bajo su
+// encabezado, con borde prismático, icono de destello y la etiqueta «Animado». Sus tarjetas son
+// estáticas; solo se anima la vista previa grande (y lo equipado fuera de la Colección).
+import { CATEGORIES, cosmetic, isOwned, itemKey } from '../core/cosmetics.js?v=f0314c3';
+import { buildShape, colorFor } from './renderer.js?v=f0314c3';
+import { drawBackdrop, drawBackdropFx, paintBackdropFx } from './prism.js?v=f0314c3';
+import { FRAGMENT_ICON, SPARKLE_ICON } from './icons.js?v=f0314c3';
 
 export const COLLECTION_TEMPLATE = `
   <section class="screen collection-screen" data-screen="collection" hidden>
@@ -22,10 +26,12 @@ export const COLLECTION_TEMPLATE = `
     </div>
     <div class="collection-preview" role="img">
       <canvas class="preview-backdrop" aria-hidden="true"></canvas>
+      <div class="preview-fx bfx" aria-hidden="true"></div>
       <div class="frame-preview grid" aria-hidden="true"></div>
     </div>
     <div class="collection-action">
       <p class="collection-name"></p>
+      <span class="prism-tag collection-tag" hidden><span class="prism-tag-icon" aria-hidden="true">${SPARKLE_ICON}</span><span class="prism-tag-text"></span></span>
       <button class="btn collection-action-btn" type="button"></button>
     </div>
     <p class="collection-note" aria-live="polite" hidden></p>
@@ -60,9 +66,9 @@ function drawArt(el, { cols, rows, pieces }, className) {
 
 // Fondos de las vistas previas: se dibujan una sola vez por fondo y tamaño (lienzos pequeños).
 const thumbs = new Map();
-function paintBackdrop(canvas, theme, w, h) {
+function paintBackdrop(canvas, theme, w, h, still = false) {
   const dpr = Math.min(2, canvas.ownerDocument.defaultView?.devicePixelRatio || 1);
-  const key = `${theme}:${w}x${h}@${dpr}`;
+  const key = `${theme}:${w}x${h}@${dpr}${still ? ':still' : ''}`;
   let source = thumbs.get(key);
   if (!source) {
     source = canvas.ownerDocument.createElement('canvas');
@@ -71,6 +77,8 @@ function paintBackdrop(canvas, theme, w, h) {
     const ctx = source.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     drawBackdrop(ctx, w, h, theme);
+    // Miniaturas (R5.3): el fondo animado, con su acabado estático.
+    if (still) drawBackdropFx(ctx, w, h, theme);
     thumbs.set(key, source);
   }
   canvas.width = source.width;
@@ -101,7 +109,8 @@ export class CollectionView {
     this.els = {
       tabs: [...section.querySelectorAll('.collection-tab')],
       balance: $('.collection-balance'), balanceValue: $('.collection-balance .fragments-value'),
-      preview: $('.collection-preview'), previewCanvas: $('.preview-backdrop'), frame: $('.frame-preview'),
+      preview: $('.collection-preview'), previewCanvas: $('.preview-backdrop'), previewFx: $('.preview-fx'), frame: $('.frame-preview'),
+      tag: $('.collection-tag'), tagText: $('.collection-tag .prism-tag-text'),
       name: $('.collection-name'), action: $('.collection-action-btn'), note: $('.collection-note'),
       grid: $('.collection-grid'),
       confirm: $('.collection-confirm'), confirmTitle: $('.confirm-title'), confirmAmount: $('.confirm-amount'),
@@ -232,10 +241,16 @@ export class CollectionView {
       material: cosmetic('material', material).name, backdrop: cosmetic('backdrop', backdrop).name,
     }));
     if (this.els.previewCanvas.dataset.theme !== backdrop) paintBackdrop(this.els.previewCanvas, backdrop, 320, 180);
+    // Fondo animado (R5.3): sus capas, a la escala de la vista previa.
+    const dpr = Math.min(2, this.section.ownerDocument.defaultView?.devicePixelRatio || 1);
+    paintBackdropFx(this.els.previewFx, backdrop, 320, 180, dpr);
+    this.els.preview.classList.toggle('is-prism', Boolean(cosmetic('material', material)?.animated || cosmetic('backdrop', backdrop)?.animated));
     // Acción del elemento elegido.
     const item = this.selected;
     const state = this.#state(this.kind, item.id);
     this.els.name.textContent = item.name;
+    this.els.tag.hidden = !item.animated;
+    this.els.tagText.textContent = t('collection.animated');
     const btn = this.els.action;
     btn.classList.toggle('btn-primary', state !== 'equipped');
     btn.dataset.state = state;
@@ -258,14 +273,20 @@ export class CollectionView {
     grid.dataset.kind = kind;
     // Las tarjetas se crean al cambiar de categoría; después solo cambia su estado.
     if (grid.dataset.built !== kind) {
-      grid.replaceChildren(...CATEGORIES[kind].map((item) => {
-        const card = grid.ownerDocument.createElement('button');
+      const doc = grid.ownerDocument;
+      const cards = CATEGORIES[kind].map((item) => {
+        const card = doc.createElement('button');
         card.type = 'button';
         card.className = 'btn cosmetic-card';
         card.setAttribute('role', 'listitem');
         card.dataset.id = item.id;
         card.innerHTML = '<span class="card-art" aria-hidden="true"></span><span class="card-name"></span>'
           + '<span class="card-meta"><span class="card-price"></span><span class="card-state"></span></span>';
+        if (item.animated) {
+          card.classList.add('is-prism');
+          card.insertAdjacentHTML('beforeend', `<span class="card-badge" aria-hidden="true">${SPARKLE_ICON}</span>`
+            + '<span class="prism-tag card-tag" aria-hidden="true"><span class="prism-tag-text"></span></span>');
+        }
         const art = card.querySelector('.card-art');
         if (kind === 'material') {
           art.dataset.material = item.id;
@@ -277,17 +298,29 @@ export class CollectionView {
           art.dataset.backdrop = item.id;
           const canvas = grid.ownerDocument.createElement('canvas');
           canvas.className = 'card-backdrop';
-          paintBackdrop(canvas, item.id, 120, 72);
+          paintBackdrop(canvas, item.id, 120, 72, true);
           const frame = grid.ownerDocument.createElement('span');
           frame.className = 'card-frame';
           art.append(canvas, frame);
         }
         card.querySelector('.card-name').textContent = item.name;
         return card;
-      }));
+      });
+      // Encabezado de la Prism Collection antes de su primer elemento (ocupa toda la fila).
+      const first = cards.findIndex((card) => card.classList.contains('is-prism'));
+      if (first >= 0) {
+        const heading = doc.createElement('p');
+        heading.className = 'prism-heading';
+        heading.setAttribute('aria-hidden', 'true');
+        heading.innerHTML = `<span class="prism-heading-icon">${SPARKLE_ICON}</span><span class="prism-heading-text"></span>`;
+        cards.splice(first, 0, heading);
+      }
+      grid.replaceChildren(...cards);
       grid.dataset.built = kind;
     }
-    for (const card of grid.children) {
+    const heading = grid.querySelector('.prism-heading-text');
+    if (heading) heading.textContent = t('collection.prism');
+    for (const card of grid.querySelectorAll('.cosmetic-card')) {
       const item = cosmetic(kind, card.dataset.id);
       const state = this.#state(kind, item.id);
       card.dataset.state = state;
@@ -298,9 +331,10 @@ export class CollectionView {
       else price.innerHTML = `${FRAGMENT_ICON}${item.price}`;
       const stateKey = { locked: 'collection.locked', owned: 'collection.owned', equipped: 'collection.equipped' }[state];
       card.querySelector('.card-state').textContent = t(stateKey);
-      card.setAttribute('aria-label', item.price === 0
-        ? t('collection.item', { name: item.name, state: t(stateKey) })
-        : t('collection.itemPrice', { name: item.name, price: item.price, state: t(stateKey) }));
+      const tag = card.querySelector('.card-tag .prism-tag-text');
+      if (tag) tag.textContent = t('collection.animated');
+      const label = item.price === 0 ? 'collection.item' : item.animated ? 'collection.itemPrism' : 'collection.itemPrice';
+      card.setAttribute('aria-label', t(label, { name: item.name, price: item.price, state: t(stateKey) }));
     }
   }
 }

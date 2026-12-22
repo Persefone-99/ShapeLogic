@@ -58,3 +58,7 @@ export const FRAGMENT_ICON = '<svg class="fragment-icon" viewBox="0 0 24 24" ari
 /** Fila de 3 estrellas con las `earned` primeras encendidas (HTML, decorativo: aria-hidden). */
 export const starsRow = (earned, className = 'stars') =>
   `<span class="${className}" data-stars="${earned}" aria-hidden="true">${[1, 2, 3].map((i) => `<span class="star${i <= earned ? ' is-on' : ''}">${STAR_ICON}</span>`).join('')}</span>`;
+
+/** Prism Collection (R5.3): destello de cuatro puntas con un destello menor (cosméticos animados). */
+export const SPARKLE_ICON = '<svg class="icon sparkle-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">'
+  + '<path d="M10 2l1.9 6.1L18 10l-6.1 1.9L10 18l-1.9-6.1L2 10l6.1-1.9z"/><path d="M19 14l.9 2.1L22 17l-2.1.9L19 20l-.9-2.1L16 17l2.1-.9z"/></svg>';

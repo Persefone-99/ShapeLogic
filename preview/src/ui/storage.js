@@ -1,14 +1,14 @@
 // Guardado del progreso en localStorage, tolerante a fallos: si el almacenamiento no
 // existe, está bloqueado o lleno, el juego sigue funcionando con el progreso en memoria.
-import { parseProgress, serializeProgress } from '../core/progress.js?v=c53305a';
-import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=c53305a';
-import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=c53305a';
-import { bestAfter, levelStars, parseStars, serializeStars } from '../core/stars.js?v=c53305a';
+import { parseProgress, serializeProgress } from '../core/progress.js?v=f0314c3';
+import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=f0314c3';
+import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=f0314c3';
+import { bestAfter, levelStars, parseStars, serializeStars } from '../core/stars.js?v=f0314c3';
 import {
   balance, creditAd, creditDaily, creditLevel, migrateWallet, parseWallet, purchase, serializeWallet, spent,
-} from '../core/fragments.js?v=c53305a';
-import { emptyEquipped, isOwned, parseEquipped, serializeEquipped } from '../core/cosmetics.js?v=c53305a';
-import { parseDaily, recordDaily, serializeDaily, totalFragments } from '../core/daily.js?v=c53305a';
+} from '../core/fragments.js?v=f0314c3';
+import { emptyEquipped, isOwned, parseEquipped, serializeEquipped } from '../core/cosmetics.js?v=f0314c3';
+import { parseDaily, recordDaily, serializeDaily, totalFragments } from '../core/daily.js?v=f0314c3';
 
 /**
  * Prefijo de todas las claves de localStorage. Por defecto 'shape-logic'. Una publicación
@@ -157,15 +157,18 @@ export function createGameStore({ storage, key = GAMES_KEY }) {
   };
 }
 
-// ---------- Ajustes (audio e idioma) ----------
+// ---------- Ajustes (audio, animaciones decorativas e idioma) ----------
 
 export const SETTINGS_KEY = keyOf('settings');
-export const DEFAULT_SETTINGS = Object.freeze({ music: true, sfx: true, language: DEFAULT_LANGUAGE });
+// `decor` (R5.3): animaciones decorativas de la Prism Collection; sin el dato (ajustes
+// anteriores), activadas.
+export const DEFAULT_SETTINGS = Object.freeze({ music: true, sfx: true, decor: true, language: DEFAULT_LANGUAGE });
 
-/** Validez de cada ajuste: música y efectos son booleanos; el idioma, uno de los disponibles. */
+/** Validez de cada ajuste: música, efectos y animaciones son booleanos; el idioma, uno de los disponibles. */
 const VALID_SETTING = {
   music: (value) => typeof value === 'boolean',
   sfx: (value) => typeof value === 'boolean',
+  decor: (value) => typeof value === 'boolean',
   language: (value) => LANGUAGES.includes(value),
 };
 

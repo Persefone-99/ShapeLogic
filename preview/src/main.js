@@ -6,17 +6,17 @@
 // también en modo prueba y con las habilidades disponibles desde el primero.
 // ?daily (R3.2) abre el reto diario de hoy, y ?daily=N el reto N del catálogo, en modo prueba
 // (sin necesidad de haber superado el nivel 15; los resultados solo se guardan en memoria).
-import { LEVELS } from './core/levels.js?v=c53305a';
-import { DEMO_LEVELS } from './core/demo-levels.js?v=c53305a';
-import { devAbilities } from './core/abilities.js?v=c53305a';
-import { App, testLevelFromQuery } from './ui/app.js?v=c53305a';
-import { AudioEngine } from './audio/engine.js?v=c53305a';
-import { SimulatedRewardedAds } from './ui/ads-sim.js?v=c53305a';
-import { keepBuildFresh } from './ui/freshness.js?v=c53305a';
+import { LEVELS } from './core/levels.js?v=f0314c3';
+import { DEMO_LEVELS } from './core/demo-levels.js?v=f0314c3';
+import { devAbilities } from './core/abilities.js?v=f0314c3';
+import { App, testLevelFromQuery } from './ui/app.js?v=f0314c3';
+import { AudioEngine } from './audio/engine.js?v=f0314c3';
+import { SimulatedRewardedAds } from './ui/ads-sim.js?v=f0314c3';
+import { keepBuildFresh } from './ui/freshness.js?v=f0314c3';
 import {
   browserStorage, createAbilityStore, createCosmeticsStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage,
   readSavedRewards,
-} from './ui/storage.js?v=c53305a';
+} from './ui/storage.js?v=f0314c3';
 
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const demoIndex = testLevelFromQuery(location.search, DEMO_LEVELS.length, 'demo');
