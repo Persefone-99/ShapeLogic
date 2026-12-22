@@ -1,29 +1,30 @@
 // Controlador de la interfaz: pantallas (menú, niveles, partida, ajustes y final), progreso,
 // idioma y conexión de la lógica (Game) con el dibujo y los controles.
-import { Game, STATUS } from '../core/game.js?v=09a9a81';
+import { Game, STATUS } from '../core/game.js?v=4d68190';
 import {
   continueLevel, emptyProgress, isCampaignComplete, isUnlocked, levelState, recordCompletion,
-} from '../core/progress.js?v=09a9a81';
-import { attachPointerInput, cellFromPoint } from './input.js?v=09a9a81';
-import { fitGrid } from './layout.js?v=09a9a81';
-import { BoardView, buildShape, colorFor, fallSchedule, renderTarget } from './renderer.js?v=09a9a81';
-import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=09a9a81';
-import { levelStars, maxStars, starsForUndos } from '../core/stars.js?v=09a9a81';
-import { DAILY_UNLOCK_LEVEL, dailyIndex, dayKey, formatTime, starsForTime } from '../core/daily.js?v=09a9a81';
-import { DAILY_LEVELS } from '../core/daily-levels.js?v=09a9a81';
+} from '../core/progress.js?v=4d68190';
+import { attachPointerInput, cellFromPoint } from './input.js?v=4d68190';
+import { fitGrid } from './layout.js?v=4d68190';
+import { BoardView, buildShape, colorFor, fallSchedule, renderTarget } from './renderer.js?v=4d68190';
+import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=4d68190';
+import { levelStars, maxStars, starsForUndos } from '../core/stars.js?v=4d68190';
+import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=4d68190';
+import { DAILY_LEVELS } from '../core/daily-levels.js?v=4d68190';
+import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=4d68190';
 import {
   createAbilityStore, createDailyStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage, TIP_IDS,
-} from './storage.js?v=09a9a81';
-import { SilentAudio } from '../audio/engine.js?v=09a9a81';
-import { levelMechanics } from '../core/level.js?v=09a9a81';
-import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=09a9a81';
+} from './storage.js?v=4d68190';
+import { SilentAudio } from '../audio/engine.js?v=4d68190';
+import { levelMechanics } from '../core/level.js?v=4d68190';
+import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=4d68190';
 import {
   ABILITY_IDS, abilitiesUsableOn, addCharges, consumeCharge, devAbilities, grantInitialCharges, markIntroSeen, UNLOCK_LEVEL,
-} from '../core/abilities.js?v=09a9a81';
-import { abilityHint } from '../core/hints.js?v=09a9a81';
-import { ABILITY_ICONS, ANCHOR_ICON, colorMarkIcon, linkIcon, STAR_ICON, starsRow } from './icons.js?v=09a9a81';
-import { NoRewardedAds } from './ads.js?v=09a9a81';
-import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=09a9a81';
+} from '../core/abilities.js?v=4d68190';
+import { abilityHint } from '../core/hints.js?v=4d68190';
+import { ABILITY_ICONS, ANCHOR_ICON, colorMarkIcon, linkIcon, STAR_ICON, starsRow } from './icons.js?v=4d68190';
+import { NoRewardedAds } from './ads.js?v=4d68190';
+import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=4d68190';
 
 // removeMs: desaparición de la pieza; fallCellMs: caída de una casilla (la duración crece con
 // la raíz de la distancia: caída acelerada). Una caída de 8 casillas dura unos 370 ms.
@@ -91,6 +92,9 @@ const TEMPLATE = `
       <section class="target-area" data-i18n-aria="game.targetLabel">
         <div class="label" data-i18n="game.target"></div>
         <div class="fit target-fit"><div class="grid target"></div></div>
+        <div class="evo-row" role="list" data-i18n-aria="evo.group" hidden>
+          ${[1, 2, 3].map((n) => `<div class="evo-fig" role="listitem" data-stage="${n}"><div class="fit evo-fit"><div class="evo-frame"><span class="evo-num" aria-hidden="true">${n}</span><div class="grid target evo-target"></div></div></div></div>`).join('')}
+        </div>
       </section>
       <div class="abilities" role="group" data-i18n-aria="abilities.group" hidden>
         ${ABILITY_IDS.map((id) => `
@@ -228,6 +232,8 @@ export class App {
    *   daily?: ReturnType<typeof createDailyStore>,            // resultados del reto diario (R3.2)
    *   dailyLevels?: object[],  // catálogo del reto diario (por defecto, core/daily-levels.js)
    *   dailyStart?: number | null, // ?daily=N: reto N del catálogo (null: el de hoy)
+   *   dailyMode?: 'timed' | 'evolution' | null, // ?evo=N: figura evolutiva N (con dailyStart)
+   *   evolutionLevels?: object[], // catálogo de la figura evolutiva (core/evolution-levels.js)
    *   today?: () => string,    // día local AAAA-MM-DD (pruebas)
    *   now?: () => number,      // reloj en ms para el cronómetro (pruebas)
    * }} options
@@ -236,6 +242,7 @@ export class App {
     levels, store, games, startScreen = 'menu', startIndex = 0, testMode = false, animate = true, autoAdvanceMs = 1400,
     audio, settings, abilities, ads, demo = false, tips, stars,
     daily, dailyLevels = DAILY_LEVELS, dailyStart = null, today = () => dayKey(), now = () => performance.now(),
+    dailyMode = null, evolutionLevels = EVOLUTION_LEVELS,
   }) {
     this.root = root;
     this.levels = levels;
@@ -252,6 +259,9 @@ export class App {
     this.now = now;
     this.daily = null; // reto en curso, o null en la campaña
     this.dailyTest = testMode && startScreen === 'daily'; // ?daily: modo prueba del reto
+    // Figura evolutiva (R3.3): los fines de semana (o con ?evo=N, en modo prueba).
+    this.evolutionLevels = evolutionLevels;
+    this.dailyStartMode = dailyMode;
     if (!testMode) this.#migrateSavedGames();
     this.audio = audio ?? new SilentAudio();
     this.settings = settings ?? createSettingsStore({ storage: memoryStorage() });
@@ -296,7 +306,8 @@ export class App {
       overlayStars: $('.overlay-stars'), overlayNote: $('.overlay-note'), overlayReward: $('.overlay-reward'),
       dailyBtn: $('.daily-btn'), dailySub: $('.daily-sub'), dailyClock: $('.daily-clock'), dailyTime: $('.daily-time'),
       dailyIntro: $('.daily-intro'), dailyDate: $('.daily-date'), dailyGoals: $('.daily-goals'), dailyBest: $('.daily-best'),
-      dailyStartBtn: $('.daily-start-btn'),
+      dailyStartBtn: $('.daily-start-btn'), dailyRules: $('.daily-intro .overlay-text'), dailyTitle: $('.daily-intro .overlay-title'),
+      evoRow: $('.evo-row'), evoFigs: [...root.querySelectorAll('.evo-fig')], targetLabel: $('.target-area .label'),
       pauseBtn: $('.pause-btn'), levelInfo: $('.level-info'), levelNum: $('.level-num'), levelName: $('.level-name'),
       banner: $('.level-banner'), bannerNum: $('.level-banner-num'), restart: $('.restart'), undo: $('.undo-btn'), overlayUndo: $('.overlay-undo-btn'),
       testNotice: $('.test-notice'),
@@ -389,7 +400,7 @@ export class App {
 
     this.els.testNotice.hidden = !testMode;
     if (startScreen === 'daily') {
-      if (!this.openDaily(dailyStart)) this.openMenu();
+      if (!this.openDaily(dailyStart, dailyMode)) this.openMenu();
     } else if (startScreen !== 'game' || !this.startLevel(startIndex)) this.openMenu();
   }
 
@@ -446,7 +457,7 @@ export class App {
       btn.setAttribute('aria-checked', String(btn.dataset.lang === this.lang));
     }
     this.#renderAudioToggles();
-    this.els.testNotice.textContent = this.t(this.demo ? 'notice.demo' : this.dailyTest ? 'notice.dailyTest' : 'notice.test');
+    this.els.testNotice.textContent = this.t(this.demo ? 'notice.demo' : !this.dailyTest ? 'notice.test' : this.dailyStartMode === 'evolution' ? 'notice.evoTest' : 'notice.dailyTest');
     this.#renderMenu();
     this.#renderLevelLabels();
     this.#renderFinal();
@@ -454,6 +465,7 @@ export class App {
     if (this.overlayKeys) this.#renderOverlay();
     if (this.level) this.#renderAbilities();
     if (this.daily) this.#renderDailyIntro();
+    if (this.daily) this.#renderEvolution();
     if (this.messageKeys) this.#renderMessage();
   }
 
@@ -968,8 +980,10 @@ export class App {
     if (!this.daily) this.games.set(this.level.id, null);
     this.view.setup(this.level);
     this.#reset();
-    // Reto diario: cada reinicio es un intento nuevo y el cronómetro vuelve a 0 (si ya había empezado).
+    // Reto diario: cada reinicio es un intento nuevo y el cronómetro vuelve a 0 (si ya había
+    // empezado). En la figura evolutiva, vuelve a la primera figura.
     if (this.daily?.started) this.#resetClock(true);
+    this.#renderEvolution();
   }
 
   #reset() {
@@ -997,6 +1011,9 @@ export class App {
     };
     fitInto(this.els.targetFit, this.els.target);
     fitInto(this.els.boardFit, this.els.board);
+    if (this.daily?.mode === 'evolution') {
+      for (const fig of this.els.evoFigs) fitInto(fig.querySelector('.evo-fit'), fig.querySelector('.evo-target'));
+    }
   }
 
   setBusy(busy) {
@@ -1097,7 +1114,7 @@ export class App {
     const result = this.game.remove(id);
     // El estado lógico ya es estable: se guarda antes de la animación (sobrevive a salir,
     // recargar o cerrar mientras las piezas caen).
-    this.#persist(result.status);
+    this.#persist(result.status, result);
     // Una pareja vinculada desaparece a la vez (un solo sonido) y después actúa la gravedad.
     const size = result.group.reduce((n, g) => n + (this.level.pieces.find((p) => p.id === g)?.cells.length ?? 0), 0);
     this.audio.play('remove', { game: true, step: this.game.moves - 1, size });
@@ -1113,15 +1130,22 @@ export class App {
     this.#renderProtection();
     this.setBusy(false);
     this.setStatus(result.status);
+    this.#renderEvolution();
     if (result.status === STATUS.WON) this.onWin();
     else if (result.status === STATUS.LOST) this.onLose();
+    else if (result.advanced) this.#onStageComplete();
   }
 
   /**
    * Guarda el resultado de un movimiento. Al ganar: progreso (fuera del modo prueba) y se
    * cierra la partida guardada; si no, se guarda la partida incompleta (también en derrota).
    */
-  #persist(status) {
+  #persist(status, result = null) {
+    // Figura evolutiva: cada figura formada se registra al momento (salir a mitad no la pierde).
+    if (this.daily?.mode === 'evolution') {
+      if (result?.advanced) this.#recordEvolution();
+      return;
+    }
     // Reto diario: sin partida guardada ni estrellas de la campaña; al ganar, el tiempo se
     // mide en el toque final (no espera a la animación).
     if (this.daily) {
@@ -1176,6 +1200,8 @@ export class App {
 
   onLose({ silent = false } = {}) {
     if (!silent) this.audio.play('lose', { game: true });
+    // Figura evolutiva: las figuras formadas cuentan; reintentar (gratis) o volver al menú.
+    if (this.daily?.mode === 'evolution') return this.#onEvolutionEnd(false);
     // Reto diario: reintentar (gratis) o volver al menú; sin deshacer.
     if (this.daily) {
       this.showOverlay({ title: 'lose.title', text: 'lose.text', button: 'lose.retry', undo: 'daily.menu' }, () => this.requestRestart(), () => this.openMenu());
@@ -1252,41 +1278,68 @@ export class App {
     btn.disabled = !unlocked;
     btn.classList.toggle('is-locked', !unlocked);
     btn.dataset.state = !unlocked ? 'locked' : today ? 'done' : 'new';
+    const mode = unlocked ? this.#todayChallenge().mode : 'timed';
+    btn.dataset.dailyMode = mode;
     const sub = !unlocked ? this.t('daily.locked', { n: DAILY_UNLOCK_LEVEL })
-      : !today ? this.t('daily.new')
-        : today.bestStars ? this.t('daily.today', { stars: today.bestStars, time: this.#time(today.bestMs) })
-          : this.t('daily.todaySolved', { time: this.#time(today.bestMs) });
+      : !today ? this.t(mode === 'evolution' ? 'evo.new' : 'daily.new')
+        : today.mode === 'evolution' ? this.t('evo.today', { stars: today.bestStars })
+          : today.bestStars ? this.t('daily.today', { stars: today.bestStars, time: this.#time(today.bestMs) })
+            : this.t('daily.todaySolved', { time: this.#time(today.bestMs) });
     this.els.dailySub.textContent = sub;
     btn.setAttribute('aria-label', `${this.t('menu.daily')} · ${sub}`);
   }
 
+  /** Reto de hoy: contrarreloj de lunes a viernes y figura evolutiva el fin de semana. */
+  #todayChallenge() {
+    return dailyChallenge(this.today(), { timed: this.dailyLevels.length, evolution: this.evolutionLevels.length });
+  }
+
   /**
-   * Abre el reto del día (o el reto `index` del catálogo, en modo prueba). El tablero queda
-   * oculto hasta pulsar «Empezar», que pone en marcha el cronómetro.
+   * Abre el reto del día o, en modo prueba, el reto `index` de una modalidad (?daily=N: el
+   * contrarreloj N; ?evo=N: la figura evolutiva N). Contrarreloj: el tablero queda oculto hasta
+   * pulsar «Empezar», que pone en marcha el cronómetro. Figura evolutiva: las tres figuras y el
+   * tablero se ven desde el principio, bajo la explicación; sin cronómetro.
    */
-  openDaily(index = null) {
+  openDaily(index = null, mode = null) {
     if (this.demo || !this.#dailyUnlocked() || !this.dailyLevels.length) return false;
     const day = this.today();
-    const i = Number.isInteger(index) && index >= 0 && index < this.dailyLevels.length ? index : dailyIndex(day, this.dailyLevels.length);
+    const today = this.#todayChallenge();
+    const kind = mode ?? (Number.isInteger(index) ? 'timed' : today.mode);
+    const catalog = kind === 'evolution' ? this.evolutionLevels : this.dailyLevels;
+    if (!catalog.length) return false;
+    const fallback = kind === today.mode ? today.index
+      : kind === 'evolution' ? evolutionIndex(day, catalog.length) : dailyIndex(day, catalog.length);
+    const i = Number.isInteger(index) && index >= 0 && index < catalog.length ? index : fallback;
     this.#leaveGame();
-    const level = this.dailyLevels[i];
-    this.daily = { day, level, times: level.times, base: 0, since: null, started: false, finished: false };
+    const level = catalog[i];
+    this.daily = {
+      day, mode: kind, level, times: level.times ?? null, base: 0, since: null, started: false, finished: false,
+      attemptReward: 0, bestBefore: this.dailyStore.get(day),
+    };
     this.root.dataset.mode = 'daily';
+    this.root.dataset.dailyMode = kind;
     this.root.dataset.daily = 'ready';
     this.root.dataset.dailyChallenge = level.id;
     this.game = new Game(level);
     this.root.dataset.resumed = 'false';
     this.#renderLevelInfo();
     renderTarget(this.els.target, level);
+    const evolution = kind === 'evolution';
+    this.els.evoRow.hidden = !evolution;
+    if (evolution) {
+      this.els.evoFigs.forEach((fig, k) => renderTarget(fig.querySelector('.evo-target'), { ...level, target: level.targets[k] }));
+    }
     this.view.setup(level);
     this.#reset();
-    this.els.dailyClock.hidden = false;
+    this.els.dailyClock.hidden = evolution;
     this.#renderClock();
     this.#renderDailyIntro();
+    this.#renderEvolution();
     this.els.dailyIntro.hidden = false;
     this.showScreen('game');
+    this.layout();
     this.els.dailyStartBtn.focus({ preventScroll: true });
-    this.clockTimer = setInterval(() => this.#renderClock(), 200);
+    if (!evolution) this.clockTimer = setInterval(() => this.#renderClock(), 200);
     return true;
   }
 
@@ -1300,11 +1353,22 @@ export class App {
 
   #renderDailyIntro() {
     if (!this.daily) return;
-    const [t3, t2, t1] = this.daily.times.map((s) => this.#time(s * 1000));
+    const evolution = this.daily.mode === 'evolution';
+    this.els.dailyTitle.textContent = this.t(evolution ? 'evo.title' : 'daily.title');
+    this.els.dailyRules.textContent = this.t(evolution ? 'evo.rules' : 'daily.rules');
+    this.els.dailyIntro.dataset.dailyMode = this.daily.mode;
     this.els.dailyDate.textContent = this.#dailyDate();
-    this.els.dailyGoals.textContent = this.t('daily.goals', { t3, t2, t1 });
-    const best = this.dailyStore.get(this.daily.day);
+    const stored = this.dailyStore.get(this.daily.day);
+    // Mejor resultado de hoy, si es de este reto.
+    const best = stored && stored.challenge === this.daily.level.id && stored.mode === this.daily.mode ? stored : null;
     this.els.dailyBest.hidden = !best;
+    if (evolution) {
+      this.els.dailyGoals.textContent = this.t('evo.goals');
+      if (best) this.els.dailyBest.textContent = this.t('evo.best', { n: best.bestStars });
+      return;
+    }
+    const [t3, t2, t1] = this.daily.times.map((s) => this.#time(s * 1000));
+    this.els.dailyGoals.textContent = this.t('daily.goals', { t3, t2, t1 });
     if (best) this.els.dailyBest.textContent = this.t('daily.best', { time: this.#time(best.bestMs, true), stars: best.bestStars });
   }
 
@@ -1314,21 +1378,30 @@ export class App {
   }
 
   #startClock() {
-    if (this.daily && this.daily.since === null) this.daily.since = this.now();
+    if (this.daily?.mode !== 'timed') return;
+    if (this.daily.since === null) this.daily.since = this.now();
     this.root.dataset.daily = 'running';
     this.#renderClock();
   }
 
   #stopClock() {
     const d = this.daily;
-    if (!d) return;
+    if (!d || d.mode !== 'timed') return;
     if (d.since !== null) { d.base = this.#elapsed(); d.since = null; }
     this.#renderClock();
   }
 
-  /** Intento nuevo: cronómetro a 0 y, si `run`, en marcha. */
+  /** Intento nuevo: cronómetro a 0 y, si `run`, en marcha (figura evolutiva: sin cronómetro). */
   #resetClock(run) {
     const d = this.daily;
+    d.attemptReward = 0;
+    d.bestBefore = this.dailyStore.get(d.day);
+    if (d.mode === 'evolution') {
+      d.finished = false;
+      d.started = d.started || run;
+      this.root.dataset.daily = d.started ? 'running' : 'ready';
+      return;
+    }
     d.base = 0;
     d.since = null;
     d.finished = false;
@@ -1339,7 +1412,7 @@ export class App {
 
   /** Cronómetro del encabezado y las estrellas que aún se pueden conseguir. */
   #renderClock() {
-    if (!this.daily) return;
+    if (this.daily?.mode !== 'timed') return;
     const ms = this.#elapsed();
     this.els.dailyTime.textContent = this.#time(ms);
     const reachable = starsForTime(ms, this.daily.times);
@@ -1362,12 +1435,61 @@ export class App {
   }
 
   #onDailyWin() {
+    if (this.daily.mode === 'evolution') return this.#onEvolutionEnd(true);
     const { ms, stars, entry, previous, newBestTime, reward } = this.lastDaily;
     this.lastDaily = null;
     const note = !stars ? 'daily.slow' : previous && newBestTime ? 'daily.record' : previous ? 'daily.bestToday' : '';
     this.showOverlay({
       title: 'daily.winTitle', text: 'daily.time', stars, showStars: true, note, reward,
       params: { timeMs: ms, bestMs: entry.bestMs }, button: 'daily.retry', undo: 'daily.menu',
+    }, () => this.requestRestart(), () => this.openMenu());
+  }
+
+  // ---------- Figura evolutiva (R3.3) ----------
+
+  /** Las tres figuras: formadas, la actual (destacada) y las siguientes; y «Figura N de 3». */
+  #renderEvolution() {
+    const d = this.daily;
+    if (!d || d.mode !== 'evolution') return;
+    const stage = this.game.stage;
+    const total = this.game.stageCount;
+    this.els.evoFigs.forEach((fig, i) => {
+      const state = i < stage ? 'done' : i === stage ? 'current' : 'next';
+      fig.dataset.state = state;
+      const key = state === 'done' ? 'evo.figDone' : state === 'current' ? 'evo.figCurrent' : 'evo.figNext';
+      fig.setAttribute('aria-label', this.t(key, { n: i + 1 }));
+    });
+    this.root.dataset.stage = String(stage);
+    this.els.targetLabel.textContent = this.t('evo.stage', { n: Math.min(stage + 1, total), total });
+  }
+
+  /** Figura formada: 1 estrella por figura; se registra solo la diferencia de Fragmentos. */
+  #recordEvolution() {
+    const d = this.daily;
+    const out = this.dailyStore.record({ day: d.day, challenge: d.level.id, mode: 'evolution', stars: this.game.stage });
+    d.attemptReward += out.reward;
+    if (this.game.status === STATUS.WON) {
+      d.finished = true;
+      this.root.dataset.daily = 'done';
+    }
+  }
+
+  /** Figura formada (no la última): el objetivo pasa a la siguiente, sin reiniciar el tablero. */
+  #onStageComplete() {
+    this.audio.play('win', { game: true });
+    this.#showMessage('evo.stageDone', { n: this.game.stage, next: this.game.stage + 1 });
+  }
+
+  /** Fin del intento (las tres figuras o sin solución): figuras formadas, estrellas y Fragmentos. */
+  #onEvolutionEnd(won) {
+    const d = this.daily;
+    const n = this.game.stage;
+    const prev = d.bestBefore;
+    const before = prev && prev.challenge === d.level.id && prev.mode === 'evolution' ? prev.bestStars : 0;
+    const note = before && n > before ? 'evo.record' : before > n ? 'evo.bestToday' : '';
+    this.showOverlay({
+      title: won ? 'evo.winTitle' : 'lose.title', text: 'evo.formed', stars: n, showStars: true, note,
+      reward: d.attemptReward, params: { n, best: before }, button: won ? 'daily.retry' : 'lose.retry', undo: 'daily.menu',
     }, () => this.requestRestart(), () => this.openMenu());
   }
 
@@ -1379,9 +1501,13 @@ export class App {
     this.root.dataset.mode = 'campaign';
     delete this.root.dataset.daily;
     delete this.root.dataset.dailyChallenge;
+    delete this.root.dataset.dailyMode;
+    delete this.root.dataset.stage;
     if (this.els) {
       this.els.dailyClock.hidden = true;
       this.els.dailyIntro.hidden = true;
+      this.els.evoRow.hidden = true;
+      this.els.targetLabel.textContent = this.t('game.target');
     }
   }
 

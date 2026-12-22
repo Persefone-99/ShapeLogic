@@ -1,7 +1,15 @@
-// Reto diario contrarreloj (R3.2), sin DOM ni almacenamiento: solo datos y reglas.
+// Reto diario (R3.2 y R3.3), sin DOM ni almacenamiento: solo datos y reglas.
 //
-// - Un reto distinto cada día (fecha local del dispositivo), elegido del catálogo
-//   (daily-levels.js) con un recorrido que alterna dificultades.
+// Un solo reto por día (fecha local del dispositivo), de una de dos modalidades:
+// - contrarreloj (R3.2), de lunes a viernes;
+// - figura evolutiva (R3.3), los sábados y domingos: tres figuras en orden con el mismo
+//   tablero, una estrella por figura formada (sin tiempo).
+// Las dos comparten el registro: mejor resultado del día y Fragmentos sin duplicar.
+//
+// Contrarreloj:
+// - Un reto distinto cada día, elegido del catálogo (daily-levels.js) con un recorrido que
+//   alterna dificultades. Es el mismo que en R3.2 para cada día laborable, así que los
+//   resultados guardados siguen correspondiendo a su reto.
 // - Estrellas por tiempo según los límites del reto (por defecto 30, 60 y 90 s): 3, 2 o 1;
 //   por encima del último, se supera sin estrellas.
 // - Por día se guardan el mejor tiempo y la mejor puntuación.
@@ -13,6 +21,8 @@
 export const DAILY_VERSION = 1;
 export const DAILY_UNLOCK_LEVEL = 15; // se accede desde el menú tras superar el nivel 15
 export const DAILY_REWARDS = Object.freeze({ 0: 0, 1: 10, 2: 20, 3: 30 });
+export const DAILY_MODES = Object.freeze(['timed', 'evolution']);
+export const DAILY_MAX = DAILY_REWARDS[3]; // Fragmentos como máximo por día
 
 const DAY_RX = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -49,6 +59,37 @@ export function dailyIndex(key, count) {
   return (((n * step) % count) + count) % count;
 }
 
+/** Día de la semana de una clave AAAA-MM-DD (0 domingo … 6 sábado). */
+export function weekday(key) {
+  return (((dayNumber(key) + 4) % 7) + 7) % 7; // el 1-1-1970 fue jueves
+}
+
+/** Modalidad del día (propuesta inicial): contrarreloj de lunes a viernes, figura evolutiva el fin de semana. */
+export function dailyMode(key) {
+  const w = weekday(key);
+  return w === 0 || w === 6 ? 'evolution' : 'timed';
+}
+
+/**
+ * Posición del reto evolutivo de un sábado o domingo. Se numeran solo los días de fin de
+ * semana (sábado y domingo seguidos), así que dos fines de semana nunca repiten y se recorre
+ * todo el catálogo antes de repetir.
+ */
+export function evolutionIndex(key, count) {
+  const n = dayNumber(key);
+  const week = Math.floor((n + 3) / 7); // semanas de lunes a domingo
+  const w = 2 * week + (weekday(key) === 0 ? 1 : 0);
+  let step = 3;
+  while (gcd(step, count) !== 1) step += 1;
+  return (((w * step) % count) + count) % count;
+}
+
+/** Reto del día: modalidad y posición en su catálogo. */
+export function dailyChallenge(key, { timed, evolution }) {
+  const mode = evolution > 0 ? dailyMode(key) : 'timed';
+  return { mode, index: mode === 'evolution' ? evolutionIndex(key, evolution) : dailyIndex(key, timed) };
+}
+
 /** Estrellas según el tiempo (ms) y los límites del reto (segundos, de menor a mayor). */
 export function starsForTime(ms, times) {
   if (!Number.isFinite(ms) || ms < 0) return 0;
@@ -67,27 +108,35 @@ export const emptyDaily = () => ({ days: {}, ledger: [] });
 export const totalFragments = (state) => state.ledger.reduce((sum, e) => sum + e.amount, 0);
 
 /**
- * Registra un reto superado. Devuelve el estado nuevo (sin modificar el anterior) y qué ha
+ * Registra un resultado del día. Devuelve el estado nuevo (sin modificar el anterior) y qué ha
  * cambiado: mejor tiempo, mejor puntuación y Fragmentos concedidos ahora (0 si no mejora).
+ * - Contrarreloj (`mode: 'timed'`, por defecto): `ms` y las estrellas del tiempo.
+ * - Figura evolutiva (`mode: 'evolution'`): sin tiempo; estrellas = figuras formadas. Se
+ *   registra al formar cada figura, así que salir a mitad no pierde lo conseguido.
+ * Solo se concede la diferencia con lo ya concedido ese día: nunca más de 30 por día, aunque
+ * ese día se hubiera jugado otro reto (p. ej., con una versión anterior).
  */
-export function recordDaily(state, { day, challenge, ms, stars }) {
+export function recordDaily(state, { day, challenge, mode = 'timed', ms, stars }) {
   const prev = state.days[day] ?? null;
-  const bestMs = prev ? Math.min(prev.bestMs, ms) : ms;
-  const bestStars = prev ? Math.max(prev.bestStars, stars) : stars;
+  const same = Boolean(prev) && prev.challenge === challenge && prev.mode === mode;
+  const timed = mode !== 'evolution';
+  const bestStars = same ? Math.max(prev.bestStars, stars) : stars;
   const granted = prev?.fragments ?? 0;
   const reward = Math.max(0, rewardFor(bestStars) - granted);
-  const entry = { challenge: prev?.challenge ?? challenge, bestMs, bestStars, fragments: granted + reward };
+  const entry = { challenge, mode: timed ? 'timed' : 'evolution' };
+  if (timed) entry.bestMs = same ? Math.min(prev.bestMs, ms) : ms;
+  Object.assign(entry, { bestStars, fragments: granted + reward });
   const next = {
     days: { ...state.days, [day]: entry },
-    ledger: reward ? [...state.ledger, { day, challenge: entry.challenge, amount: reward }] : state.ledger,
+    ledger: reward ? [...state.ledger, { day, challenge, amount: reward }] : state.ledger,
   };
   return {
     state: next,
     entry,
     reward,
-    newBestTime: !prev || ms < prev.bestMs,
-    newBestStars: !prev || stars > prev.bestStars,
-    previous: prev,
+    newBestTime: timed && (!same || ms < prev.bestMs),
+    newBestStars: !same || stars > prev.bestStars,
+    previous: same ? prev : null,
   };
 }
 
@@ -97,7 +146,8 @@ const isStars = (v) => Number.isInteger(v) && v >= 0 && v <= 3;
 /**
  * Convierte cualquier valor leído en un estado válido, sin lanzar nunca. Las entradas
  * imposibles se descartan (issue 'ajustado'); un formato irreconocible, entero ('dañado').
- * La recompensa de un día nunca supera la de su mejor puntuación.
+ * La recompensa de un día nunca supera 30 (desde R3.3; en R3.2, la de su mejor puntuación,
+ * pero un mismo día puede tener ya Fragmentos de otro reto).
  */
 export function sanitizeDaily(raw) {
   if (raw === null || raw === undefined) return { state: emptyDaily(), issue: null };
@@ -108,10 +158,17 @@ export function sanitizeDaily(raw) {
   let adjusted = false;
   const days = {};
   for (const [day, e] of Object.entries(raw.days)) {
-    const ok = isDayKey(day) && e && typeof e === 'object' && typeof e.challenge === 'string'
-      && isMs(e.bestMs) && isStars(e.bestStars) && isMs(e.fragments) && e.fragments <= rewardFor(e.bestStars);
-    if (ok) days[day] = { challenge: e.challenge, bestMs: e.bestMs, bestStars: e.bestStars, fragments: e.fragments };
-    else adjusted = true;
+    // Las entradas de R3.2 no tienen modalidad: son del contrarreloj.
+    const mode = e && typeof e === 'object' ? (e.mode ?? 'timed') : null;
+    const timed = mode === 'timed';
+    const ok = isDayKey(day) && e && typeof e === 'object' && typeof e.challenge === 'string' && DAILY_MODES.includes(mode)
+      && (timed ? isMs(e.bestMs) : e.bestMs === undefined || e.bestMs === null)
+      && isStars(e.bestStars) && isMs(e.fragments) && e.fragments <= DAILY_MAX;
+    if (ok) {
+      days[day] = timed
+        ? { challenge: e.challenge, mode, bestMs: e.bestMs, bestStars: e.bestStars, fragments: e.fragments }
+        : { challenge: e.challenge, mode, bestStars: e.bestStars, fragments: e.fragments };
+    } else adjusted = true;
   }
   const ledger = [];
   for (const e of raw.ledger ?? []) {

@@ -7,7 +7,7 @@
 // R3.1; ausente en partidas anteriores = 0). Al recuperar, la partida se reconstruye repitiendo las
 // eliminaciones desde el nivel original y se comprueba que coincide con lo guardado; así
 // un dato dañado o de una versión anterior del nivel nunca produce un tablero imposible.
-import { Game, STATUS } from './game.js?v=09a9a81';
+import { Game, STATUS } from './game.js?v=4d68190';
 
 export const SAVE_VERSION = 1;
 

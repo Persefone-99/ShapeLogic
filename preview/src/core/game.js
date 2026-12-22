@@ -1,9 +1,14 @@
 // Estado de una partida: eliminación, historial (para el futuro "deshacer"),
 // reinicio y estado de victoria o derrota. Sin DOM.
-import { clonePieces, pieceIdAt } from './grid.js?v=09a9a81';
-import { initialState } from './level.js?v=09a9a81';
-import { lockedIds, matchesTarget, removalGroup, removePiece } from './rules.js?v=09a9a81';
-import { isSolvable } from './solver.js?v=09a9a81';
+//
+// Figura evolutiva (R3.3): si el nivel tiene `targets` (varias figuras en orden), la partida
+// avanza de etapa al formar la figura actual, sin reiniciar ni añadir piezas, y se gana al
+// formar la última. La derrota se declara cuando la figura actual ya no se puede formar: las
+// figuras completadas cuentan aunque después no se pueda seguir.
+import { clonePieces, pieceIdAt } from './grid.js?v=4d68190';
+import { initialState } from './level.js?v=4d68190';
+import { lockedIds, matchesTarget, removalGroup, removePiece } from './rules.js?v=4d68190';
+import { isSolvable } from './solver.js?v=4d68190';
 
 export const STATUS = Object.freeze({ PLAYING: 'playing', WON: 'won', LOST: 'lost' });
 
@@ -27,7 +32,20 @@ export class Game {
     this.moves = 0;
     // Veces que se ha deshecho en este intento (estrellas, R3.1). Reiniciar empieza de cero.
     this.undos = 0;
+    // Figura evolutiva: etapa actual (figuras ya formadas). Reiniciar vuelve a la primera.
+    this.stage = 0;
     this.status = this.#evaluate();
+  }
+
+  /** Figura que hay que formar ahora (la única, salvo en la figura evolutiva). */
+  get target() {
+    const targets = this.level.targets;
+    return targets ? targets[Math.min(this.stage, targets.length - 1)] : this.level.target;
+  }
+
+  /** Número de figuras del nivel (1 salvo en la figura evolutiva). */
+  get stageCount() {
+    return this.level.targets?.length ?? 1;
   }
 
   get pieces() {
@@ -41,7 +59,8 @@ export class Game {
   /**
    * Elimina la pieza indicada (con su pareja vinculada, a la vez) y aplica la gravedad.
    * Antes guarda una instantánea completa (posiciones previas a la caída incluidas).
-   * @returns {{ removed: string, group: string[], falls: Record<string, number>, status: string } | null}
+   * `stage`: figuras formadas tras el movimiento; `advanced`: este movimiento ha formado una.
+   * @returns {{ removed: string, group: string[], falls: Record<string, number>, status: string, stage: number, advanced: boolean } | null}
    *          null si la partida no está en juego, la pieza no existe o no se puede eliminar
    *          (fija, protegida o vinculada a una protegida).
    */
@@ -55,8 +74,9 @@ export class Game {
     this.state = state;
     this.removed.push(pieceId);
     this.moves += 1;
+    const before = this.stage;
     this.status = this.#evaluate();
-    return { removed: pieceId, group, falls, status: this.status };
+    return { removed: pieceId, group, falls, status: this.status, stage: this.stage, advanced: this.stage > before };
   }
 
   /** Grupo que desaparece al eliminar la pieza: ella y su pareja vinculada (si sigue). */
@@ -80,6 +100,7 @@ export class Game {
       removed: [...this.removed],
       moves: this.moves,
       status: this.status,
+      stage: this.stage,
     };
   }
 
@@ -93,6 +114,7 @@ export class Game {
     this.state = { ...this.state, pieces: clonePieces(previous.pieces) };
     this.removed = [...previous.removed];
     this.moves = previous.moves;
+    this.stage = previous.stage ?? 0;
     // Las protecciones se conservan: el estado se recalcula teniéndolas en cuenta.
     this.status = this.protected.size ? this.#evaluate() : previous.status;
     this.undos += 1;
@@ -123,8 +145,15 @@ export class Game {
   }
 
   #evaluate() {
-    if (matchesTarget(this.state, this.level.target)) return STATUS.WON;
+    const targets = this.level.targets;
+    if (!targets) {
+      if (matchesTarget(this.state, this.level.target)) return STATUS.WON;
+    } else if (this.stage < targets.length && matchesTarget(this.state, targets[this.stage])) {
+      // Cada figura tiene menos casillas que la anterior: nunca se forman dos a la vez.
+      this.stage += 1;
+      if (this.stage === targets.length) return STATUS.WON;
+    }
     const required = this.protected.size ? this.protected : null;
-    return isSolvable(this.state, this.level.target, required) ? STATUS.PLAYING : STATUS.LOST;
+    return isSolvable(this.state, this.target, required) ? STATUS.PLAYING : STATUS.LOST;
   }
 }

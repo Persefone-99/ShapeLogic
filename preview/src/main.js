@@ -6,23 +6,28 @@
 // también en modo prueba y con las habilidades disponibles desde el primero.
 // ?daily (R3.2) abre el reto diario de hoy, y ?daily=N el reto N del catálogo, en modo prueba
 // (sin necesidad de haber superado el nivel 15; los resultados solo se guardan en memoria).
-import { LEVELS } from './core/levels.js?v=09a9a81';
-import { DEMO_LEVELS } from './core/demo-levels.js?v=09a9a81';
-import { devAbilities } from './core/abilities.js?v=09a9a81';
-import { App, testLevelFromQuery } from './ui/app.js?v=09a9a81';
-import { AudioEngine } from './audio/engine.js?v=09a9a81';
-import { SimulatedRewardedAds } from './ui/ads-sim.js?v=09a9a81';
-import { keepBuildFresh } from './ui/freshness.js?v=09a9a81';
+import { LEVELS } from './core/levels.js?v=4d68190';
+import { DEMO_LEVELS } from './core/demo-levels.js?v=4d68190';
+import { devAbilities } from './core/abilities.js?v=4d68190';
+import { App, testLevelFromQuery } from './ui/app.js?v=4d68190';
+import { AudioEngine } from './audio/engine.js?v=4d68190';
+import { SimulatedRewardedAds } from './ui/ads-sim.js?v=4d68190';
+import { keepBuildFresh } from './ui/freshness.js?v=4d68190';
 import {
   browserStorage, createAbilityStore, createDailyStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage,
-} from './ui/storage.js?v=09a9a81';
+} from './ui/storage.js?v=4d68190';
 
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const demoIndex = testLevelFromQuery(location.search, DEMO_LEVELS.length, 'demo');
 const demo = demoIndex !== null;
 const levels = demo ? DEMO_LEVELS : LEVELS;
-const dailyParam = demo ? null : new URLSearchParams(location.search).get('daily');
+// ?daily (reto de hoy) o ?daily=N (contrarreloj N); ?evo o ?evo=N (figura evolutiva N, R3.3).
+// Siempre en modo prueba: no hace falta el nivel 15 y no se guarda nada.
+const query = new URLSearchParams(location.search);
+const evoParam = demo ? null : query.get('evo');
+const dailyParam = demo ? null : evoParam ?? query.get('daily');
 const dailyTest = dailyParam !== null;
+const dailyMode = evoParam !== null ? 'evolution' : null;
 const dailyStart = dailyTest && /^\d+$/.test(dailyParam.trim()) ? Number(dailyParam) - 1 : null;
 const testIndex = demo ? demoIndex : dailyTest ? null : testLevelFromQuery(location.search, LEVELS.length);
 const testMode = testIndex !== null || dailyTest;
@@ -47,6 +52,7 @@ window.shapeLogic = new App(document.getElementById('app'), {
   // Reto diario (R3.2): mejor tiempo y puntuación por día y Fragmentos registrados (para R4).
   daily: createDailyStore({ storage: testMode ? null : storage }),
   dailyStart,
+  dailyMode,
   // Demostración: anuncios recompensados SIMULADOS (reiniciar, deshacer y recargar habilidades).
   // Para la integración real de Monou basta con sustituir este objeto (mismo contrato que ui/ads.js).
   ads: new SimulatedRewardedAds({ container: document.getElementById('app') }),

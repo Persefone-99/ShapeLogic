@@ -17,9 +17,9 @@
 //  - patrón de colores: una posición final solo vale si cada casilla cae sobre una casilla
 //    del objetivo de su mismo color funcional;
 //  - piezas vinculadas: una pareja se conserva o se elimina entera (una sola acción).
-import { cellKey, stateKey } from './grid.js?v=09a9a81';
-import { settle } from './gravity.js?v=09a9a81';
-import { cannotReachTarget, matchesTarget, removePiece, targetColorMap } from './rules.js?v=09a9a81';
+import { cellKey, stateKey } from './grid.js?v=4d68190';
+import { settle } from './gravity.js?v=4d68190';
+import { cannotReachTarget, matchesTarget, removePiece, targetColorMap } from './rules.js?v=4d68190';
 
 /** Posiciones finales posibles de cada pieza: desplazamientos d que caen dentro del objetivo. */
 function placements(state, targetKeys, colors) {
@@ -148,6 +148,47 @@ export function enumerateSolutions(state, target, { limit = 1000, maxNodes = 5_0
     return found.length >= limit;
   }, { maxNodes });
   return found;
+}
+
+// ---------------------------------------------------------------------------
+// Figura evolutiva (R3.3): varias figuras en orden con las mismas piezas.
+//
+// No basta con que cada figura se pueda formar por separado: hace falta una secuencia
+// completa. Como el estado solo depende de qué piezas quedan, una secuencia es una cadena de
+// conjuntos conservados K1 ⊃ K2 ⊃ K3 en la que cada Ki forma la figura i. Se recorren las
+// formas de formar la primera figura y, desde cada una, se busca el resto de la cadena.
+
+/**
+ * ¿Hay una secuencia que forme `targets` en orden desde `state`? Devuelve las piezas que se
+ * quitan en cada etapa (en cualquier orden dentro de la etapa).
+ * @returns {{ solvable: boolean, stages: string[][] | null }}
+ */
+export function solveSequence(state, targets, { limit = 1000 } = {}) {
+  if (!targets.length) return { solvable: true, stages: [] };
+  const [first, ...rest] = targets;
+  for (const keep of enumerateSolutions(state, first, { limit })) {
+    const kept = new Set(keep);
+    // Etapa vacía: la figura ya estaba formada (no ocurre si cada una tiene menos casillas).
+    if (kept.size === state.pieces.length) continue;
+    const next = settle(keptState(state, kept)).state;
+    const tail = solveSequence(next, rest, { limit });
+    if (tail.solvable) return { solvable: true, stages: [state.pieces.filter((p) => !kept.has(p.id)).map((p) => p.id), ...tail.stages] };
+  }
+  return { solvable: false, stages: null };
+}
+
+/** Todas las secuencias completas (hasta `limit` por etapa), como listas de etapas. */
+export function enumerateSequences(state, targets, { limit = 1000 } = {}) {
+  if (!targets.length) return [[]];
+  const [first, ...rest] = targets;
+  const out = [];
+  for (const keep of enumerateSolutions(state, first, { limit })) {
+    const kept = new Set(keep);
+    if (kept.size === state.pieces.length) continue;
+    const removed = state.pieces.filter((p) => !kept.has(p.id)).map((p) => p.id);
+    for (const tail of enumerateSequences(settle(keptState(state, kept)).state, rest, { limit })) out.push([removed, ...tail]);
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------------------

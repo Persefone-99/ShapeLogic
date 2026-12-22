@@ -1,10 +1,10 @@
 // Guardado del progreso en localStorage, tolerante a fallos: si el almacenamiento no
 // existe, está bloqueado o lleno, el juego sigue funcionando con el progreso en memoria.
-import { parseProgress, serializeProgress } from '../core/progress.js?v=09a9a81';
-import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=09a9a81';
-import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=09a9a81';
-import { bestAfter, parseStars, serializeStars } from '../core/stars.js?v=09a9a81';
-import { parseDaily, recordDaily, serializeDaily, totalFragments } from '../core/daily.js?v=09a9a81';
+import { parseProgress, serializeProgress } from '../core/progress.js?v=4d68190';
+import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=4d68190';
+import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=4d68190';
+import { bestAfter, parseStars, serializeStars } from '../core/stars.js?v=4d68190';
+import { parseDaily, recordDaily, serializeDaily, totalFragments } from '../core/daily.js?v=4d68190';
 
 /**
  * Prefijo de todas las claves de localStorage. Por defecto 'shape-logic'. Una publicación

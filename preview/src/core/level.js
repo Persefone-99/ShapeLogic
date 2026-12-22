@@ -116,6 +116,32 @@ export function parseLevel(def) {
   };
 }
 
+/**
+ * Reto de figura evolutiva (R3.3): un tablero y tres figuras que se forman en orden con las
+ * mismas piezas. `targets`: las tres figuras (filas de texto, como `target`); `solution`: las
+ * piezas que se quitan en cada etapa. Solo clásicos (sin fijas, colores ni vínculos). Cada
+ * figura tiene menos casillas que la anterior: como las piezas solo se quitan, así nunca se
+ * forma una figura sin haber pasado por la anterior.
+ * El nivel resultante conserva `target` (la primera figura) y añade `targets` y `stages`.
+ */
+export function parseEvolution(def) {
+  const { id, targets, solution } = def;
+  if (!Array.isArray(targets) || targets.length !== 3) throw new Error(`Reto ${id}: hacen falta tres figuras`);
+  if (!Array.isArray(solution) || solution.length !== targets.length || solution.some((s) => !Array.isArray(s) || !s.length)) {
+    throw new Error(`Reto ${id}: la solución indica las piezas de cada etapa`);
+  }
+  if (def.fixed || def.links || def.colors) throw new Error(`Reto ${id}: la figura evolutiva solo usa piezas clásicas`);
+  const base = parseLevel({ ...def, target: targets[0], solution: solution.flat() });
+  const stages = targets.map((target) => parseLevel({ ...def, target, solution: null }).target);
+  stages.forEach((t, i) => {
+    if (i && t.cells.length >= stages[i - 1].cells.length) throw new Error(`Reto ${id}: cada figura debe tener menos casillas que la anterior`);
+  });
+  const ids = new Set(base.pieces.map((p) => p.id));
+  const all = solution.flat();
+  if (all.some((p) => !ids.has(p)) || new Set(all).size !== all.length) throw new Error(`Reto ${id}: solución con piezas repetidas o inexistentes`);
+  return { ...base, target: stages[0], targets: stages, stages: solution.map((s) => [...s]) };
+}
+
 /** ¿Usa el nivel alguna mecánica especial (piezas fijas, vínculos o patrón de colores)? */
 /** Mecánicas especiales que usa un nivel, en orden de presentación: 'fixed', 'colors', 'links'. */
 export function levelMechanics(level) {
