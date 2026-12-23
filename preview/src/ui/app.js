@@ -1,35 +1,37 @@
 // Controlador de la interfaz: pantallas (menú, niveles, partida, ajustes y final), progreso,
 // idioma y conexión de la lógica (Game) con el dibujo y los controles.
-import { Game, STATUS } from '../core/game.js?v=a4bc869';
+import { Game, STATUS } from '../core/game.js?v=c0e6ab1';
 import {
   continueLevel, emptyProgress, isCampaignComplete, isUnlocked, levelState, recordCompletion,
-} from '../core/progress.js?v=a4bc869';
-import { attachPointerInput, cellFromPoint } from './input.js?v=a4bc869';
-import { fitGrid } from './layout.js?v=a4bc869';
-import { BoardView, buildShape, colorFor, fallSchedule, renderTarget } from './renderer.js?v=a4bc869';
-import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=a4bc869';
-import { levelStars, maxStars, starsForUndos } from '../core/stars.js?v=a4bc869';
-import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=a4bc869';
-import { DAILY_LEVELS } from '../core/daily-levels.js?v=a4bc869';
-import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=a4bc869';
+} from '../core/progress.js?v=c0e6ab1';
+import { attachPointerInput, cellFromPoint } from './input.js?v=c0e6ab1';
+import { fitGrid } from './layout.js?v=c0e6ab1';
+import { BoardView, buildShape, colorFor, fallSchedule, renderTarget, wait } from './renderer.js?v=c0e6ab1';
+import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=c0e6ab1';
+import { levelStars, maxStars, starsForUndos } from '../core/stars.js?v=c0e6ab1';
+import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=c0e6ab1';
+import { DAILY_LEVELS } from '../core/daily-levels.js?v=c0e6ab1';
+import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=c0e6ab1';
 import {
   createAbilityStore, createCosmeticsStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage, TIP_IDS,
-} from './storage.js?v=a4bc869';
-import { SilentAudio } from '../audio/engine.js?v=a4bc869';
-import { levelMechanics } from '../core/level.js?v=a4bc869';
-import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=a4bc869';
+} from './storage.js?v=c0e6ab1';
+import { SilentAudio } from '../audio/engine.js?v=c0e6ab1';
+import { levelMechanics } from '../core/level.js?v=c0e6ab1';
+import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=c0e6ab1';
 import {
   ABILITY_IDS, abilitiesUsableOn, addCharges, consumeCharge, devAbilities, grantInitialCharges, markIntroSeen, UNLOCK_LEVEL,
-} from '../core/abilities.js?v=a4bc869';
-import { abilityHint } from '../core/hints.js?v=a4bc869';
-import { ABILITY_ICONS, ANCHOR_ICON, colorMarkIcon, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=a4bc869';
-import { NoRewardedAds } from './ads.js?v=a4bc869';
-import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=a4bc869';
-import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=a4bc869';
+} from '../core/abilities.js?v=c0e6ab1';
+import { abilityHint } from '../core/hints.js?v=c0e6ab1';
+import { ABILITY_ICONS, ANCHOR_ICON, colorMarkIcon, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=c0e6ab1';
+import { NoRewardedAds } from './ads.js?v=c0e6ab1';
+import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=c0e6ab1';
+import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=c0e6ab1';
 
 // removeMs: desaparición de la pieza; fallCellMs: caída de una casilla (la duración crece con
-// la raíz de la distancia: caída acelerada). Una caída de 8 casillas dura unos 370 ms.
-const TIMING = { removeMs: 200, fallCellMs: 130 };
+// la distancia elevada a FALL_EXPONENT: caída acelerada). Una caída de 8 casillas dura unos 310 ms.
+// R5.5: la caída empieza cuando la pieza eliminada ya se está desvaneciendo (fallDelayMs), sin
+// esperar al final de su animación, y las caídas son algo más cortas (fallCellMs y FALL_EXPONENT).
+const TIMING = { removeMs: 200, fallDelayMs: 120, fallCellMs: 120 };
 // Duración del rótulo de entrada del nivel (número y nombre).
 const BANNER_MS = 1700;
 
@@ -290,7 +292,7 @@ export class App {
     if (!testMode) this.#migrateSavedGames();
     this.audio = audio ?? new SilentAudio();
     this.settings = settings ?? createSettingsStore({ storage: memoryStorage() });
-    this.timing = animate ? TIMING : { removeMs: 0, fallCellMs: 0 };
+    this.timing = animate ? TIMING : { removeMs: 0, fallDelayMs: 0, fallCellMs: 0 };
     this.autoAdvanceMs = autoAdvanceMs;
     this.token = 0;
     this.timer = null;
@@ -448,6 +450,7 @@ export class App {
     this.detachInput = attachPointerInput(this.els.board, {
       onTap: (p) => this.handleTap(p),
       onHover: (p) => this.handleHover(p),
+      onPress: (p) => this.handlePress(p),
     });
     this.resizeObserver = new ResizeObserver(() => this.layout());
     this.resizeObserver.observe(this.els.targetFit);
@@ -1236,6 +1239,20 @@ export class App {
     this.els.board.style.cursor = id && !fixed ? 'pointer' : '';
   }
 
+  /**
+   * Respuesta inmediata al pulsar (R5.5): la pieza que se eliminaría se ilumina desde que el dedo
+   * toca la pantalla (el mismo realce que al pasar el ratón); el movimiento sigue ocurriendo al
+   * soltar, y un toque ignorado (caída en curso, pausa) no se ilumina ni se guarda para después.
+   * @param {{clientX: number, clientY: number, pointerType: string}|null} point null al soltar
+   */
+  handlePress(point) {
+    if (point?.pointerType === 'mouse') return; // el ratón ya tiene su realce al pasar
+    if (!point || this.busy || this.paused || this.screen !== 'game' || this.game?.status !== STATUS.PLAYING) return this.view?.setPressed(null);
+    if (this.daily && !this.daily.started) return;
+    const id = this.pieceAtPoint(point);
+    this.view.setPressed(id && !this.game.isLocked(id) ? id : null);
+  }
+
   async handleTap(point) {
     // Durante la caída o la pausa se ignoran los toques.
     if (this.busy || this.paused || this.screen !== 'game' || this.game.status !== STATUS.PLAYING) return;
@@ -1256,25 +1273,39 @@ export class App {
       return;
     }
     const token = this.token;
+    const { removeMs, fallDelayMs, fallCellMs } = this.timing;
+    // R5.5: lo primero es la respuesta visual. La pieza (y su pareja vinculada, en el mismo
+    // fotograma) empieza a desvanecerse antes de cualquier otro trabajo de este toque.
+    const removal = this.view.removeGroup(this.game.groupOf(id), removeMs);
     this.setBusy(true);
     this.view.setHover(null);
     // Las indicaciones de las habilidades desaparecen al hacer un movimiento.
     this.#clearHint();
     const result = this.game.remove(id);
+    // Las piezas que se mueven (eliminadas y las que caerán) se preparan unos fotogramas después
+    // de la respuesta (que así no se retrasa) y mucho antes de que empiece la caída.
+    clearTimeout(this.movingTimer);
+    const moving = [...result.group, ...Object.keys(result.falls).filter((p) => result.falls[p] > 0)];
+    this.movingTimer = setTimeout(() => { if (token === this.token && this.busy) this.view.setMoving(moving); }, Math.min(40, fallDelayMs));
     // El estado lógico ya es estable: se guarda antes de la animación (sobrevive a salir,
     // recargar o cerrar mientras las piezas caen).
     this.#persist(result.status, result);
     // Una pareja vinculada desaparece a la vez (un solo sonido) y después actúa la gravedad.
     const size = result.group.reduce((n, g) => n + (this.level.pieces.find((p) => p.id === g)?.cells.length ?? 0), 0);
     this.audio.play('remove', { game: true, step: this.game.moves - 1, size });
-    await Promise.all(result.group.map((g) => this.view.animateRemoval(g, this.timing.removeMs)));
+    // La caída empieza mientras la pieza eliminada se desvanece (sin pausa entre ambas).
+    await wait(Math.min(fallDelayMs, removeMs));
     if (token !== this.token) return;
     // Un golpe por cada momento de aterrizaje; las piezas que llegan a la vez suenan una vez.
-    for (const { at, count } of fallSchedule(result.falls, this.timing.fallCellMs)) {
+    for (const { at, count } of fallSchedule(result.falls, fallCellMs)) {
       this.audio.play('land', { game: true, delay: at / 1000, weight: count });
     }
-    await this.view.animateFalls(this.game.pieces, result.falls, this.timing.fallCellMs);
+    await Promise.all([removal, this.view.animateFalls(this.game.pieces, result.falls, fallCellMs)]);
     if (token !== this.token) return;
+    // Las piezas movidas vuelven a la normalidad tras el destello de aterrizaje (280 ms), no en
+    // el mismo fotograma en que termina la caída y se redibuja el tablero.
+    clearTimeout(this.movingTimer);
+    this.movingTimer = setTimeout(() => this.view.setMoving(), removeMs ? 320 : 0);
     this.view.render(this.game.pieces);
     this.#renderProtection();
     this.setBusy(false);
@@ -1673,6 +1704,7 @@ export class App {
   destroy() {
     this.token += 1;
     clearTimeout(this.timer);
+    clearTimeout(this.movingTimer);
     clearTimeout(this.messageTimer);
     clearTimeout(this.bannerTimer);
     clearInterval(this.clockTimer);

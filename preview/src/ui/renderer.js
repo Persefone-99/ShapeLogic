@@ -1,6 +1,6 @@
 // Dibujo del tablero y de la figura objetivo con elementos DOM y CSS.
 // Cada pieza es un contenedor posicionado en porcentajes de la cuadrícula.
-import { ANCHOR_ICON, colorMarkIcon, linkIcon } from './icons.js?v=a4bc869';
+import { ANCHOR_ICON, colorMarkIcon, linkIcon } from './icons.js?v=c0e6ab1';
 
 // Colores decorativos de las piezas clásicas (no tienen significado en el juego).
 const PALETTE = ['#4de8ff', '#ff5fd2', '#9dff6a', '#ffc94d', '#a98bff', '#ff7a6b', '#4dffc3', '#5b9bff'];
@@ -47,8 +47,19 @@ export function assignColors(pieces) {
 
 export const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** Duración de una caída de `distance` casillas con aceleración constante. */
-export const fallDuration = (distance, cellMs) => (distance > 0 ? Math.round(cellMs * Math.sqrt(distance)) : 0);
+/**
+ * Exponente de la duración de las caídas (R5.5): con 0,5 la aceleración es la misma para todas
+ * (T ∝ √d); por debajo, las caídas largas se acortan algo más que las cortas. Cada pieza sigue
+ * x(t) = d·(t/T)², y con T ∝ d^p y p ≤ 0,5 la que cae más lejos nunca alcanza a la de debajo
+ * (su ventaja en el instante en que esta se detiene, d₁·(d₂/d₁)^2p − d₂, no supera d₁ − d₂).
+ */
+export const FALL_EXPONENT = 0.45;
+
+/** Duración de una caída de `distance` casillas (aceleración constante en cada pieza). */
+export const fallDuration = (distance, cellMs) => (distance > 0 ? Math.round(cellMs * distance ** FALL_EXPONENT) : 0);
+
+/** Curva exacta de x(t) = t² (caída acelerada desde el reposo). */
+const GRAVITY = 'cubic-bezier(0.3333, 0, 0.6667, 0.3333)';
 
 /**
  * Momentos de aterrizaje: [{ at (ms), count (piezas que aterrizan a la vez) }], ordenados.
@@ -322,8 +333,8 @@ export class BoardView {
       const left = Math.min(...p.cells.map(([x]) => x));
       const current = existing.get(p.id);
       if (current) {
-        current.style.transitionDuration = '0ms';
-        current.style.top = pct(top / this.rows);
+        const value = pct(top / this.rows);
+        if (current.style.top !== value) current.style.top = value; // sin escrituras innecesarias
         continue;
       }
       const color = this.colors?.get(p.id) ?? colorFor(p.index);
@@ -423,22 +434,56 @@ export class BoardView {
     if (id) this.pieceEl(id)?.classList.add('hover');
   }
 
-  async animateRemoval(id, ms) {
-    const el = this.pieceEl(id);
-    if (!el) return;
-    el.style.setProperty('--remove-ms', `${ms}ms`);
-    el.classList.add('removing');
-    if (ms > 0) this.burst(el);
-    await wait(ms);
-    el.remove();
+  /**
+   * Realce al pulsar con el dedo (R5.5): el mismo que al pasar el ratón, pero sin transición
+   * (aparece en el primer fotograma). La pieza que se está eliminando lo conserva hasta
+   * desaparecer: quitarlo animaría su relleno mientras se desvanece.
+   */
+  setPressed(id) {
+    for (const el of this.el.querySelectorAll('.piece.pressed:not(.removing)')) el.classList.remove('pressed');
+    if (id) this.pieceEl(id)?.classList.add('pressed');
+  }
+
+  /**
+   * Prepara las piezas que se van a mover (la eliminada y las que caerán) desde el mismo toque:
+   * cada una pasa a su propia capa (se rasteriza mientras la eliminada se desvanece, no en el
+   * primer fotograma de la caída) y sus capas decorativas se detienen. Las demás piezas no se
+   * tocan: sus animaciones siguen en el compositor sin volver a pintarse. Sin ids, termina.
+   * @param {string[]} ids
+   */
+  setMoving(ids = []) {
+    const keep = new Set(ids);
+    for (const el of this.el.querySelectorAll('.piece.moving')) if (!keep.has(el.dataset.pieceId)) el.classList.remove('moving');
+    for (const id of keep) this.pieceEl(id)?.classList.add('moving');
+  }
+
+  /**
+   * Empieza a la vez (en el mismo fotograma) la eliminación de un grupo de piezas: una pieza o
+   * una pareja vinculada. El tamaño de la casilla se lee una sola vez, antes de escribir nada
+   * (sin forzar un recálculo del diseño). La promesa se cumple al retirarlas, a los `ms`.
+   * @param {string[]} ids
+   * @returns {Promise<void>}
+   */
+  removeGroup(ids, ms) {
+    const els = ids.map((id) => this.pieceEl(id)).filter(Boolean);
+    const cell = ms > 0 && els.length ? this.el.clientWidth / this.cols : 0;
+    for (const el of els) {
+      el.style.setProperty('--remove-ms', `${ms}ms`);
+      el.classList.add('removing');
+    }
+    if (cell) for (const el of els) this.burst(el, 7, cell);
+    return wait(ms).then(() => { for (const el of els) el.remove(); });
+  }
+
+  animateRemoval(id, ms) {
+    return this.removeGroup([id], ms);
   }
 
   /**
    * Partículas prismáticas al eliminar una pieza: unas pocas esquirlas de su color salen
    * despedidas y se desvanecen. Solo decoran (no se esperan ni reciben toques).
    */
-  burst(el, count = 7) {
-    const cell = this.el.clientWidth / this.cols;
+  burst(el, count = 7, cell = this.el.clientWidth / this.cols) {
     if (!cell) return;
     const box = ['left', 'top', 'width', 'height'].map((k) => parseFloat(el.style[k]) / 100);
     const color = el.style.getPropertyValue('--c');
@@ -463,27 +508,36 @@ export class BoardView {
   }
 
   /**
-   * Mueve cada pieza a su nueva fila con caída acelerada (gravedad): todas parten a la vez y
-   * recorren la misma distancia en el mismo tiempo, x(t) = ½·g·t², así que nunca se solapan;
-   * cada una se detiene al llegar. Al aterrizar, la pieza destella brevemente.
-   * @param {number} cellMs tiempo que tarda en caer una casilla (la duración crece con √d)
+   * Mueve cada pieza a su nueva fila con caída acelerada (gravedad): todas parten a la vez,
+   * x(t) = d·(t/T)², así que nunca se solapan; cada una se detiene al llegar. Al aterrizar, la
+   * pieza destella brevemente.
+   *
+   * R5.5: la pieza se coloca de una vez en su fila final y la caída es un desplazamiento
+   * (transform) desde la fila de partida hasta cero, que el compositor anima sin recalcular el
+   * diseño ni volver a pintar la pieza (con sus brillos, escudos, anclas y materiales) en cada
+   * fotograma. El desplazamiento se expresa en su propia altura: no hace falta leer el tablero.
+   * @param {number} cellMs tiempo que tarda en caer una casilla (ver `fallDuration`)
    * @returns {Promise<void>}
    */
-  async animateFalls(pieces, falls, cellMs) {
+  animateFalls(pieces, falls, cellMs) {
     const longest = Math.max(0, ...fallSchedule(falls, cellMs).map((l) => l.at));
     for (const piece of pieces) {
       const distance = falls[piece.id] || 0;
-      const el = this.pieceEl(piece.id);
-      if (!distance || !el) continue;
+      const el = distance ? this.pieceEl(piece.id) : null;
+      if (!el) continue;
+      const ys = piece.cells.map(([, y]) => y);
+      const top = Math.min(...ys);
+      el.style.top = pct(top / this.rows);
       const duration = fallDuration(distance, cellMs);
-      el.classList.remove('landing');
-      void el.offsetWidth; // reinicia la animación de aterrizaje si ya la tuvo
+      if (!duration || typeof el.animate !== 'function') continue;
+      const height = Math.max(...ys) - top + 1;
+      el.animate([{ transform: `translateY(${num((-distance / height) * 100)}%)` }, { transform: 'none' }], { duration, easing: GRAVITY, fill: 'backwards' });
+      // Destello de aterrizaje: alternar entre dos animaciones iguales la reinicia sin forzar
+      // un recálculo del diseño (antes, offsetWidth en cada pieza).
       el.style.setProperty('--land-delay', `${duration}ms`);
-      el.classList.add('landing');
-      el.style.transitionDuration = `${duration}ms`;
-      el.style.top = pct(Math.min(...piece.cells.map(([, y]) => y)) / this.rows);
+      el.dataset.land = el.dataset.land === 'a' ? 'b' : 'a';
     }
-    await wait(longest);
+    return wait(longest);
   }
 
   celebrate() {

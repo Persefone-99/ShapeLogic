@@ -11,7 +11,7 @@
 // Cada receta crea sus nodos en `dest` a partir de `t` y devuelve la duración aproximada (s)
 // para llevar la cuenta de voces activas. La «sala de cristal» (reverberación breve) está en el
 // bus de efectos del motor (src/audio/engine.js), no en las recetas.
-import { midiToHz } from './music.js?v=a4bc869';
+import { midiToHz } from './music.js?v=c0e6ab1';
 
 const SILENT = 0.0001;
 const PENTA = [57, 60, 62, 64, 67, 69, 72, 74, 76, 79]; // La menor pentatónica

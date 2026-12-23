@@ -362,15 +362,17 @@ html { background: var(--bg); }
   stroke-linejoin: miter;
 }
 .piece.hover .g-fill { fill-opacity: calc(var(--m-fill-op, 0.34) + 0.18); }
+/* Al pulsar con el dedo (R5.5): el mismo realce, sin transición (aparece en el primer fotograma). */
+.board .piece.pressed .g-fill { fill-opacity: calc(var(--m-fill-op, 0.34) + 0.18); transition: none; }
+/* Piezas que se eliminan o van a caer (R5.5): capa propia desde el toque (la caída es un
+   transform que anima el compositor). */
+.board .piece.moving { will-change: transform; }
 
 .piece, .art-piece, .preview-piece {
   filter: drop-shadow(0 0 var(--m-glow, 4px) color-mix(in srgb, var(--c) var(--m-glow-mix, 55%), transparent));
-  transition-property: top;
-  /* Caída acelerada x(t) = t² (curva de Bézier exacta): todas las piezas avanzan juntas,
-     así que nunca se solapan; cada una se detiene al llegar a su fila. */
-  transition-timing-function: cubic-bezier(0.3333, 0, 0.6667, 0.3333);
-  transition-duration: 0ms;
 }
+/* La caída (renderer.js, animateFalls) es un desplazamiento con transform que anima el
+   compositor (R5.5); antes era una transición de `top`, con diseño y pintado en cada fotograma. */
 
 /* Holograma: casillas visibles como retícula fina para contar la forma con facilidad. */
 .target-shape { filter: drop-shadow(0 0 5px rgba(120, 235, 255, 0.55)); }
@@ -384,7 +386,20 @@ html { background: var(--bg); }
   from { opacity: 0; filter: brightness(1.8) drop-shadow(0 0 10px var(--c)); }
 }
 
-/* Eliminación: destello breve; la pieza se encoge y se desvanece. */
+/* Aterrizaje: destello corto cuando la pieza llega a su fila. Dos animaciones iguales que se
+   alternan (data-land) para reiniciarlo sin forzar un recálculo del diseño (R5.5). */
+.board .piece[data-land="a"] { animation: land-flash-a 280ms ease-out var(--land-delay, 0ms); }
+.board .piece[data-land="b"] { animation: land-flash-b 280ms ease-out var(--land-delay, 0ms); }
+@keyframes land-flash-a {
+  0% { filter: brightness(1.7) drop-shadow(0 0 11px var(--c)); }
+}
+@keyframes land-flash-b {
+  0% { filter: brightness(1.7) drop-shadow(0 0 11px var(--c)); }
+}
+
+/* Eliminación: destello breve; la pieza se encoge y se desvanece. Va después del aterrizaje:
+   una pieza que ya cayó también debe desvanecerse desde el primer fotograma (R5.5; antes, el
+   destello de aterrizaje anulaba esta animación y la pieza quedaba quieta 200 ms). */
 .board .piece.removing { animation: vanish var(--remove-ms, 200ms) ease-in forwards; pointer-events: none; }
 @keyframes vanish {
   0% { opacity: 1; transform: scale(1); }
@@ -406,11 +421,6 @@ html { background: var(--bg); }
   100% { opacity: 0; transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)) scale(0.4); }
 }
 
-/* Aterrizaje: destello corto cuando la pieza llega a su fila. */
-.board .piece.landing { animation: land-flash 280ms ease-out var(--land-delay, 0ms); }
-@keyframes land-flash {
-  0% { filter: brightness(1.7) drop-shadow(0 0 11px var(--c)); }
-}
 
 /* Victoria: una ola de luz recorre las piezas en diagonal. */
 .board.win .piece .glass { animation: win-wave 650ms ease-out calc(var(--wave, 0) * 45ms) backwards; }
@@ -1611,9 +1621,9 @@ html { background: var(--bg); }
 .cosmetic-card .card-art .fx-a, .cosmetic-card .card-art .fx-b { animation: none; }
 .app[data-hidden="true"] .fx-a, .app[data-hidden="true"] .fx-b, .app[data-hidden="true"] .bfx-layer,
 .app[data-screen="collection"] .backdrop-fx .bfx-layer { animation-play-state: paused; }
-/* Mientras caen o se eliminan piezas, sus capas animadas se detienen: no compiten con esas
-   animaciones (el hilo principal genera entonces todos los fotogramas). */
-.app[data-busy="true"] .board .fx-a, .app[data-busy="true"] .board .fx-b { animation-play-state: paused; }
+/* Las piezas que se eliminan o caen detienen sus capas animadas hasta terminar el movimiento
+   (R5.5: solo esas; las demás siguen en el compositor sin volver a pintarse). */
+.board .piece.moving .fx-a, .board .piece.moving .fx-b { animation-play-state: paused; }
 .app[data-decor="false"] .fx-a, .app[data-decor="false"] .fx-b, .app[data-decor="false"] .bfx-layer { animation: none; }
 
 /* Marcos del tablero de los fondos animados (estáticos). */

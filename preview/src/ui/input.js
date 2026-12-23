@@ -14,10 +14,12 @@ export function cellFromPoint(rect, cols, rows, clientX, clientY) {
 
 /**
  * @param {HTMLElement} el
- * @param {{ onTap?: Function, onHover?: Function, tolerance?: number }} handlers
+ * @param {{ onTap?: Function, onHover?: Function, onPress?: Function, tolerance?: number }} handlers
+ *   onPress: al pulsar (con el punto) y al soltar o cancelar (con null), para responder antes
+ *   de que se complete el toque (R5.5).
  * @returns {() => void} función para desconectar los eventos
  */
-export function attachPointerInput(el, { onTap, onHover, tolerance = 12 } = {}) {
+export function attachPointerInput(el, { onTap, onHover, onPress, tolerance = 12 } = {}) {
   let start = null;
 
   const down = (e) => {
@@ -25,6 +27,7 @@ export function attachPointerInput(el, { onTap, onHover, tolerance = 12 } = {}) 
     if (e.pointerType === 'mouse' && e.button !== 0) return; // solo botón principal
     start = { id: e.pointerId, x: e.clientX, y: e.clientY, type: e.pointerType };
     if (e.cancelable) e.preventDefault(); // evita selección de texto y eventos de ratón emulados
+    onPress?.({ clientX: e.clientX, clientY: e.clientY, pointerType: e.pointerType });
   };
   const up = (e) => {
     if (!start || e.pointerId !== start.id) return;
@@ -33,9 +36,13 @@ export function attachPointerInput(el, { onTap, onHover, tolerance = 12 } = {}) 
     if (Math.hypot(e.clientX - s.x, e.clientY - s.y) <= tolerance) {
       onTap?.({ clientX: s.x, clientY: s.y, pointerType: s.type });
     }
+    onPress?.(null); // después del toque: la pieza eliminada conserva su realce
   };
   const cancel = (e) => {
-    if (start && e.pointerId === start.id) start = null;
+    if (start && e.pointerId === start.id) {
+      start = null;
+      onPress?.(null);
+    }
   };
   const move = (e) => {
     if (e.pointerType === 'mouse') onHover?.({ clientX: e.clientX, clientY: e.clientY });
