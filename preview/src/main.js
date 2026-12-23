@@ -9,18 +9,18 @@
 // ?shoptest=1 (revisión de la tienda): juego normal con almacenamiento propio, que empieza con
 // 3.000 Fragmentos y los 100 niveles desbloqueados; se compra, equipa y guarda de verdad, sin
 // tocar el progreso ni el saldo reales (ver seedShopTest en ui/storage.js).
-import { LEVELS } from './core/levels.js?v=5249f0b';
-import { DEMO_LEVELS } from './core/demo-levels.js?v=5249f0b';
-import { devAbilities } from './core/abilities.js?v=5249f0b';
-import { App, testLevelFromQuery } from './ui/app.js?v=5249f0b';
-import { AudioEngine } from './audio/engine.js?v=5249f0b';
-import { SimulatedRewardedAds } from './ui/ads-sim.js?v=5249f0b';
-import { keepBuildFresh } from './ui/freshness.js?v=5249f0b';
+import { LEVELS } from './core/levels.js?v=a4bc869';
+import { DEMO_LEVELS } from './core/demo-levels.js?v=a4bc869';
+import { devAbilities } from './core/abilities.js?v=a4bc869';
+import { App, testLevelFromQuery } from './ui/app.js?v=a4bc869';
+import { AudioEngine } from './audio/engine.js?v=a4bc869';
+import { SimulatedRewardedAds } from './ui/ads-sim.js?v=a4bc869';
+import { keepBuildFresh } from './ui/freshness.js?v=a4bc869';
 import {
   browserStorage, createAbilityStore, createCosmeticsStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage,
   readSavedRewards, seedShopTest, SHOP_TEST,
-} from './ui/storage.js?v=5249f0b';
-import { AD_REWARD } from './core/fragments.js?v=5249f0b';
+} from './ui/storage.js?v=a4bc869';
+import { AD_REWARD } from './core/fragments.js?v=a4bc869';
 
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const demoIndex = testLevelFromQuery(location.search, DEMO_LEVELS.length, 'demo');

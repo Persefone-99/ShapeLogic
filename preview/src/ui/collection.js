@@ -8,10 +8,10 @@
 // Prism Collection (R5.3): los elementos animados se agrupan al final de cada categoría bajo su
 // encabezado, con borde prismático, icono de destello y la etiqueta «Animado». Sus tarjetas son
 // estáticas; solo se anima la vista previa grande (y lo equipado fuera de la Colección).
-import { CATEGORIES, cosmetic, isOwned, itemKey } from '../core/cosmetics.js?v=5249f0b';
-import { buildShape, colorFor } from './renderer.js?v=5249f0b';
-import { drawBackdrop, drawBackdropFx, paintBackdropFx } from './prism.js?v=5249f0b';
-import { FRAGMENT_ICON, SPARKLE_ICON } from './icons.js?v=5249f0b';
+import { CATEGORIES, cosmetic, isOwned, itemKey } from '../core/cosmetics.js?v=a4bc869';
+import { buildShape, colorFor } from './renderer.js?v=a4bc869';
+import { drawBackdrop, drawBackdropFx, paintBackdropFx } from './prism.js?v=a4bc869';
+import { FRAGMENT_ICON, SPARKLE_ICON } from './icons.js?v=a4bc869';
 
 export const COLLECTION_TEMPLATE = `
   <section class="screen collection-screen" data-screen="collection" hidden>
