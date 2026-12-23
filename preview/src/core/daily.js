@@ -22,6 +22,8 @@
 //   se registra solo la diferencia (p. ej., 10 y después 20 más al pasar de 1 a 3 estrellas),
 //   así que un día nunca da más de 30. Cada concesión queda anotada en un registro (ledger).
 
+import { MAX_CHANCES } from './game.js?v=a7ebab4';
+
 export const DAILY_VERSION = 1;
 export const DAILY_UNLOCK_LEVEL = 8; // se accede desde el menú tras superar el nivel 8 (R6.2; antes, el 15)
 export const DAILY_REWARDS = Object.freeze({ 0: 0, 1: 10, 2: 20, 3: 30 });
@@ -114,7 +116,8 @@ export const emptyDaily = () => ({ days: {}, ledger: [], attempts: {}, bestStrea
 // ---------- Intento oficial del contrarreloj (R6.2) ----------
 //
 // `attempts[día]`: { challenge, status, ms } y, mientras está en curso, el tablero (`removed`, las
-// piezas eliminadas en orden, y `fingerprint`, la huella del reto). Estados: 'active' (en curso;
+// piezas eliminadas en orden, y `fingerprint`, la huella del reto), los errores (`errors`) y si ya
+// se usó el anuncio que da tres oportunidades más (`ad`; R6.2.1). Estados: 'active' (en curso;
 // se puede retomar durante el mismo día), 'won', 'lost' y 'abandoned' (reiniciado).
 
 export const ATTEMPT_STATUS = Object.freeze(['active', 'won', 'lost', 'abandoned']);
@@ -135,14 +138,20 @@ const withAttempt = (state, day, attempt) => ({ ...state, attempts: { ...state.a
 /** Empieza el intento oficial del día. Sin cambios si ya hay uno: nunca hay dos. */
 export function beginAttempt(state, { day, challenge, fingerprint }) {
   if (officialAttempt(state, day).status !== 'none') return state;
-  return withAttempt(state, day, { challenge, status: 'active', ms: 0, removed: [], fingerprint });
+  return withAttempt(state, day, { challenge, status: 'active', ms: 0, removed: [], fingerprint, errors: 0, ad: false });
 }
 
-/** Guarda el tiempo (que nunca retrocede) y el tablero de un intento en curso. */
-export function updateAttempt(state, day, { ms, removed }) {
+/** Oportunidades que quedan en un intento: tres, y tres más si se usó su anuncio, menos los errores. */
+export const attemptChances = ({ errors = 0, ad = false }) => Math.max(0, MAX_CHANCES * (ad ? 2 : 1) - errors);
+
+/**
+ * Guarda el tablero, el tiempo, los errores y el anuncio usado de un intento en curso. El tiempo y
+ * los errores nunca retroceden, y el anuncio no se puede volver a usar.
+ */
+export function updateAttempt(state, day, { ms, removed, errors = 0, ad = false }) {
   const a = officialAttempt(state, day);
   if (a.status !== 'active') return state;
-  return withAttempt(state, day, { ...a, ms: Math.max(a.ms, Math.round(ms)), removed: [...removed] });
+  return withAttempt(state, day, { ...a, ms: Math.max(a.ms, Math.round(ms)), removed: [...removed], errors: Math.max(a.errors ?? 0, errors), ad: Boolean(a.ad || ad) });
 }
 
 /** Termina un intento en curso ('won', 'lost' o 'abandoned'). Ya terminado, no cambia. */
@@ -290,6 +299,8 @@ export function sanitizeDaily(raw) {
       if (a.status === 'active') {
         attempts[day].removed = Array.isArray(a.removed) ? a.removed.filter((id) => typeof id === 'string') : [];
         attempts[day].fingerprint = String(a.fingerprint ?? '');
+        attempts[day].errors = isMs(a.errors) ? a.errors : 0; // ausentes en R6.2: sin errores
+        attempts[day].ad = a.ad === true;
       }
     }
   } else adjusted = true;

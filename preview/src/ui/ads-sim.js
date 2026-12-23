@@ -5,7 +5,7 @@
 // anuncio se completa. Para sustituirlo basta con pasar otro objeto en `ads` (src/main.js); la
 // lógica del juego no sabe nada de este simulador.
 //
-// Recompensas: recuperar una oportunidad (R6.1, D-58) y recargar el Escáner o la Protección;
+// Recompensas: recuperar una oportunidad (R6.1, D-58), tres en los retos diarios (R6.2.1) y recargar el Escáner o la Protección;
 // reiniciar es gratuito (D-28).
 // R4.1: también +10 Fragmentos, desde el menú (voluntario).
 // La ventana dice claramente que es una demostración, dura unos 3 s, se puede cancelar (sin
@@ -20,7 +20,7 @@ const TEXTS = {
     done: '✓',
     cancel: 'Cancelar',
     rewards: {
-      chance: '+1 oportunidad',
+      chance: '+1 oportunidad', 'daily-chances': '+3 oportunidades',
       'ability:scanner': '+1 Escáner', 'ability:protection': '+1 Protección',
       fragments: '+10 Fragmentos',
     },
@@ -33,7 +33,7 @@ const TEXTS = {
     done: '✓',
     cancel: 'Cancel',
     rewards: {
-      chance: '+1 chance',
+      chance: '+1 chance', 'daily-chances': '+3 chances',
       'ability:scanner': '+1 Scanner', 'ability:protection': '+1 Protection',
       fragments: '+10 Fragments',
     },

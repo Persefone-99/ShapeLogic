@@ -2,17 +2,18 @@
 //
 // Oportunidades (R6.1, D-58): en la campaña cada intento empieza con MAX_CHANCES. `attempt()`
 // elimina una pieza y, si el solucionador indica que la figura ya no se puede formar, restaura el
-// estado anterior, suma un error y resta una oportunidad. Los retos diarios siguen usando
-// `remove()`: allí un estado sin solución es una derrota.
+// estado anterior, suma un error y resta una oportunidad. Desde R6.2.1
+// (D-65) los retos diarios también usan `attempt()`; `remove()` solo se usa ya para repetir
+// movimientos guardados.
 //
 // Figura evolutiva (R3.3): si el nivel tiene `targets` (varias figuras en orden), la partida
 // avanza de etapa al formar la figura actual, sin reiniciar ni añadir piezas, y se gana al
 // formar la última. La derrota se declara cuando la figura actual ya no se puede formar: las
 // figuras completadas cuentan aunque después no se pueda seguir.
-import { clonePieces, pieceIdAt } from './grid.js?v=e7e5f5d';
-import { initialState } from './level.js?v=e7e5f5d';
-import { lockedIds, matchesTarget, removalGroup, removePiece } from './rules.js?v=e7e5f5d';
-import { isSolvable, solveSequence } from './solver.js?v=e7e5f5d';
+import { clonePieces, pieceIdAt } from './grid.js?v=a7ebab4';
+import { initialState } from './level.js?v=a7ebab4';
+import { lockedIds, matchesTarget, removalGroup, removePiece } from './rules.js?v=a7ebab4';
+import { isSolvable, solveSequence } from './solver.js?v=a7ebab4';
 
 export const STATUS = Object.freeze({ PLAYING: 'playing', WON: 'won', LOST: 'lost' });
 /** Oportunidades de cada intento de la campaña (R6.1). */
@@ -110,16 +111,17 @@ export class Game {
     this.#rewind();
     this.errors += 1;
     this.chances -= 1;
-    return { ...result, status: this.status, mistake: true, pieces };
+    // Una figura formada con un movimiento que impide las siguientes no cuenta: se restaura la etapa.
+    return { ...result, status: this.status, stage: this.stage, advanced: false, mistake: true, pieces };
   }
 
   /**
-   * Recupera una oportunidad (anuncio recompensado) solo si no queda ninguna: repetirlo no suma
-   * más. El tablero y los errores acumulados no cambian.
+   * Recupera oportunidades (anuncio recompensado: una en la campaña, tres en los retos diarios)
+   * solo si no queda ninguna: repetirlo no suma más. El tablero y los errores no cambian.
    */
-  grantChance() {
+  grantChance(count = 1) {
     if (!this.exhausted || this.status !== STATUS.PLAYING) return false;
-    this.chances = 1;
+    this.chances = count;
     return true;
   }
 

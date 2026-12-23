@@ -12,19 +12,19 @@
 // ?shoptest=1&date=AAAA-MM-DD (R6.2): el mismo almacenamiento de revisión con ese día como «hoy»,
 // para revisar rachas, fines de semana y el límite de anuncios sin cambiar el reloj.
 // En la versión de entrega (<html data-release="true">) ninguno de estos parámetros se activa.
-import { LEVELS } from './core/levels.js?v=e7e5f5d';
-import { DEMO_LEVELS } from './core/demo-levels.js?v=e7e5f5d';
-import { devAbilities } from './core/abilities.js?v=e7e5f5d';
-import { App, testLevelFromQuery } from './ui/app.js?v=e7e5f5d';
-import { AudioEngine } from './audio/engine.js?v=e7e5f5d';
-import { SimulatedRewardedAds } from './ui/ads-sim.js?v=e7e5f5d';
-import { isDayKey } from './core/daily.js?v=e7e5f5d';
-import { keepBuildFresh } from './ui/freshness.js?v=e7e5f5d';
+import { LEVELS } from './core/levels.js?v=a7ebab4';
+import { DEMO_LEVELS } from './core/demo-levels.js?v=a7ebab4';
+import { devAbilities } from './core/abilities.js?v=a7ebab4';
+import { App, testLevelFromQuery } from './ui/app.js?v=a7ebab4';
+import { AudioEngine } from './audio/engine.js?v=a7ebab4';
+import { SimulatedRewardedAds } from './ui/ads-sim.js?v=a7ebab4';
+import { isDayKey } from './core/daily.js?v=a7ebab4';
+import { keepBuildFresh } from './ui/freshness.js?v=a7ebab4';
 import {
   browserStorage, createAbilityStore, createCosmeticsStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage,
   readSavedRewards, RELEASE, seedShopTest, SHOP_TEST,
-} from './ui/storage.js?v=e7e5f5d';
-import { AD_REWARD } from './core/fragments.js?v=e7e5f5d';
+} from './ui/storage.js?v=a7ebab4';
+import { AD_REWARD } from './core/fragments.js?v=a7ebab4';
 
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 // Versión de entrega: los parámetros de desarrollo se ignoran (como si la dirección no los tuviera).

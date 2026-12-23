@@ -1,16 +1,16 @@
 // Guardado del progreso en localStorage, tolerante a fallos: si el almacenamiento no
 // existe, está bloqueado o lleno, el juego sigue funcionando con el progreso en memoria.
-import { parseProgress, serializeProgress } from '../core/progress.js?v=e7e5f5d';
-import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=e7e5f5d';
-import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=e7e5f5d';
-import { bestAfter, levelStars, parseStars, serializeStars } from '../core/stars.js?v=e7e5f5d';
+import { parseProgress, serializeProgress } from '../core/progress.js?v=a7ebab4';
+import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=a7ebab4';
+import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=a7ebab4';
+import { bestAfter, levelStars, parseStars, serializeStars } from '../core/stars.js?v=a7ebab4';
 import {
-  adsLeft, balance, creditAd, creditDaily, creditLevel, migrateWallet, parseWallet, purchase, refundRetired, serializeWallet, spent,
-} from '../core/fragments.js?v=e7e5f5d';
-import { emptyEquipped, isOwned, parseEquipped, RETIRED_ITEMS, serializeEquipped } from '../core/cosmetics.js?v=e7e5f5d';
+  adsLeft, balance, creditAd, creditDaily, creditLevel, creditPractice, migrateWallet, parseWallet, practiceDue, purchase, refundRetired, serializeWallet, spent,
+} from '../core/fragments.js?v=a7ebab4';
+import { emptyEquipped, isOwned, parseEquipped, RETIRED_ITEMS, serializeEquipped } from '../core/cosmetics.js?v=a7ebab4';
 import {
   beginAttempt, closeAttempt, officialAttempt, parseDaily, recordDaily, serializeDaily, streakOf, totalFragments, updateAttempt, weekOf,
-} from '../core/daily.js?v=e7e5f5d';
+} from '../core/daily.js?v=a7ebab4';
 
 /**
  * Prefijo de todas las claves de localStorage. Por defecto 'shape-logic'. Una publicación
@@ -547,6 +547,10 @@ export function createFragmentStore({ storage, key = FRAGMENTS_KEY, readOnly = f
     level(levelId, stars) { return apply(creditLevel(wallet, levelId, stars)); },
     /** Paga el reto de un día hasta `fragments`; devuelve los Fragmentos nuevos. */
     daily(day, fragments) { return apply(creditDaily(wallet, day, fragments)); },
+    /** Práctica del contrarreloj (R6.2.1): ¿quedan por ganar sus 5 Fragmentos ese día? */
+    practiceDue(day) { return practiceDue(wallet, day); },
+    /** Paga la práctica superada de un día (una vez y sin recompensa oficial); devuelve los Fragmentos nuevos. */
+    practice(day) { return apply(creditPractice(wallet, day)); },
     /** Anuncios de +10 que quedan ese día (R6.2). */
     adsLeft(day) { return adsLeft(wallet, day); },
     /**

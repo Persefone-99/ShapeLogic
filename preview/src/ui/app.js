@@ -1,31 +1,31 @@
 // Controlador de la interfaz: pantallas (menú, niveles, partida, ajustes y final), progreso,
 // idioma y conexión de la lógica (Game) con el dibujo y los controles.
-import { Game, MAX_CHANCES, STATUS } from '../core/game.js?v=e7e5f5d';
+import { Game, MAX_CHANCES, STATUS } from '../core/game.js?v=a7ebab4';
 import {
   continueLevel, emptyProgress, isCampaignComplete, isUnlocked, levelState, recordCompletion,
-} from '../core/progress.js?v=e7e5f5d';
-import { attachPointerInput, cellFromPoint } from './input.js?v=e7e5f5d';
-import { fitGrid } from './layout.js?v=e7e5f5d';
-import { BoardView, buildShape, colorFor, fallSchedule, renderTarget, wait } from './renderer.js?v=e7e5f5d';
-import { levelFingerprint, migrateSavedGames, replayAttempt, restoreGame, serializeGame } from '../core/savegame.js?v=e7e5f5d';
-import { levelStars, maxStars, starsForErrors } from '../core/stars.js?v=e7e5f5d';
-import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=e7e5f5d';
-import { DAILY_LEVELS } from '../core/daily-levels.js?v=e7e5f5d';
-import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=e7e5f5d';
+} from '../core/progress.js?v=a7ebab4';
+import { attachPointerInput, cellFromPoint } from './input.js?v=a7ebab4';
+import { fitGrid } from './layout.js?v=a7ebab4';
+import { BoardView, buildShape, colorFor, fallSchedule, renderTarget, wait } from './renderer.js?v=a7ebab4';
+import { levelFingerprint, migrateSavedGames, replayAttempt, restoreGame, serializeGame } from '../core/savegame.js?v=a7ebab4';
+import { levelStars, maxStars, starsForErrors } from '../core/stars.js?v=a7ebab4';
+import { attemptChances, DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=a7ebab4';
+import { DAILY_LEVELS } from '../core/daily-levels.js?v=a7ebab4';
+import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=a7ebab4';
 import {
   createAbilityStore, createCosmeticsStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage, TIP_IDS,
-} from './storage.js?v=e7e5f5d';
-import { SilentAudio } from '../audio/engine.js?v=e7e5f5d';
-import { levelMechanics } from '../core/level.js?v=e7e5f5d';
-import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=e7e5f5d';
+} from './storage.js?v=a7ebab4';
+import { SilentAudio } from '../audio/engine.js?v=a7ebab4';
+import { levelMechanics } from '../core/level.js?v=a7ebab4';
+import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=a7ebab4';
 import {
   ABILITY_IDS, abilitiesUsableOn, addCharges, consumeCharge, devAbilities, grantInitialCharges, markIntroSeen, UNLOCK_LEVEL,
-} from '../core/abilities.js?v=e7e5f5d';
-import { abilityHint } from '../core/hints.js?v=e7e5f5d';
-import { ABILITY_ICONS, ANCHOR_ICON, CHANCE_ICON, colorMarkIcon, FLAME_ICON, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=e7e5f5d';
-import { NoRewardedAds } from './ads.js?v=e7e5f5d';
-import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=e7e5f5d';
-import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=e7e5f5d';
+} from '../core/abilities.js?v=a7ebab4';
+import { abilityHint } from '../core/hints.js?v=a7ebab4';
+import { ABILITY_ICONS, ANCHOR_ICON, CHANCE_ICON, colorMarkIcon, FLAME_ICON, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=a7ebab4';
+import { NoRewardedAds } from './ads.js?v=a7ebab4';
+import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=a7ebab4';
+import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=a7ebab4';
 
 // removeMs: desaparición de la pieza; fallCellMs: caída de una casilla (la duración crece con
 // la distancia elevada a FALL_EXPONENT: caída acelerada). Una caída de 8 casillas dura unos 310 ms.
@@ -105,6 +105,7 @@ const TEMPLATE = `
     </header>
     <p class="notice test-notice" hidden></p>
     <div class="target-row">
+      <p class="daily-tag" hidden><span class="daily-tag-text"></span><span class="daily-tag-bonus" hidden>+5${FRAGMENT_ICON}</span></p>
       <section class="target-area" data-i18n-aria="game.targetLabel">
         <div class="label" data-i18n="game.target"></div>
         <div class="fit target-fit"><div class="grid target"></div></div>
@@ -364,7 +365,7 @@ export class App {
       backBtn: $('.back-btn'), levelGrid: $('.level-grid'), levelsCount: $('.levels-count'),
       menuStars: $('.menu-stars'), levelsStars: $('.levels-stars'), finalStars: $('.final-stars'),
       overlayStars: $('.overlay-stars'), overlayNote: $('.overlay-note'), overlayReward: $('.overlay-reward'),
-      dailyBtn: $('.daily-btn'), dailySub: $('.daily-sub'), dailyFlame: $('.daily-flame'), dailyFlameN: $('.daily-flame-n'),
+      dailyBtn: $('.daily-btn'), dailySub: $('.daily-sub'), dailyTag: $('.daily-tag'), dailyTagText: $('.daily-tag-text'), dailyTagBonus: $('.daily-tag-bonus'), dailyFlame: $('.daily-flame'), dailyFlameN: $('.daily-flame-n'),
       streakNow: $('.streak-now'), streakNowText: $('.streak-now-text'), streakBest: $('.streak-best'), streakWeek: $('.streak-week'),
       confirmModal: $('.confirm-modal'), confirmStayBtn: $('.confirm-stay-btn'), confirmRestartBtn: $('.confirm-restart-btn'), dailyClock: $('.daily-clock'), dailyTime: $('.daily-time'),
       dailyIntro: $('.daily-intro'), dailyDate: $('.daily-date'), dailyGoals: $('.daily-goals'), dailyBest: $('.daily-best'),
@@ -1096,13 +1097,8 @@ export class App {
     this.root.dataset.paused = 'false';
     this.els.pauseModal.hidden = true;
     this.els.confirmModal.hidden = true;
-    // Intento oficial pausado al cambiar de día: solo se podía retomar durante el mismo día.
-    if (this.daily?.live && this.#dayChanged()) {
-      this.openDaily();
-      this.#showMessage('daily.expired', {}, 'warn');
-      return;
-    }
-    if (this.daily?.started && !this.daily.finished && this.game.status === STATUS.PLAYING) this.#startClock();
+    if (this.#expireAttempt()) return;
+    if (this.daily?.started && !this.daily.finished && this.#canPlay()) this.#startClock();
   }
 
   // ---------- Partida ----------
@@ -1128,8 +1124,14 @@ export class App {
       const title = this.t(practice ? 'daily.practiceTag' : 'daily.title');
       const date = this.#dailyDate();
       this.root.dataset.practice = String(practice);
-      // Contrarreloj (R6.2): el encabezado dice, en breve, si el intento es oficial o de práctica.
-      this.els.levelNum.textContent = this.daily.mode === 'timed' && !practice ? this.t('daily.officialTag') : title;
+      this.els.levelNum.textContent = title;
+      // Contrarreloj: junto al objetivo, si el intento es oficial o de práctica y si esta aún puede
+      // dar sus 5 Fragmentos (R6.2.1).
+      const bonus = practice && this.#practiceDue(this.daily.day);
+      this.els.dailyTag.hidden = this.daily.mode !== 'timed';
+      this.els.dailyTagText.textContent = this.t(practice ? 'daily.practiceTag' : 'daily.officialTag');
+      this.els.dailyTagBonus.hidden = !bonus;
+      this.els.dailyTag.title = this.t(bonus ? 'daily.rulesBonus' : practice ? 'daily.rulesPractice' : 'daily.rules');
       this.els.levelName.textContent = date;
       this.els.levelInfo.setAttribute('aria-label', `${title} · ${date}`);
       this.els.levelInfo.title = date;
@@ -1198,6 +1200,7 @@ export class App {
       this.daily.live = false;
       this.#renderLevelInfo();
     }
+    if (this.daily) this.daily.adUsed = false; // un anuncio de oportunidades por intento
     this.game.restart();
     if (!this.daily) this.games.set(this.level.id, null);
     this.view.setup(this.level);
@@ -1291,6 +1294,7 @@ export class App {
   /** Sin oportunidades: reintentar gratis o recuperar una con un anuncio, con el mismo tablero. */
   #onExhausted({ silent = false } = {}) {
     if (!silent) this.audio.play('lose', { game: true });
+    if (this.daily) return this.#onDailyExhausted();
     this.showOverlay({ title: 'out.title', text: 'out.text', button: 'out.retry', alt: 'out.continue' },
       () => this.requestRestart(), () => this.requestContinue());
   }
@@ -1298,15 +1302,25 @@ export class App {
   /**
    * Continuar (R6.1): un anuncio completado devuelve una sola oportunidad. El tablero y los
    * errores acumulados (las estrellas) no cambian; cancelarlo no concede nada.
+   * Retos diarios (R6.2.1): devuelve tres, una vez por intento (oficial o figura evolutiva).
    * @returns {Promise<boolean>}
    */
   async requestContinue() {
-    if (this.screen !== 'game' || this.daily || this.adPending || !this.game.exhausted) return false;
-    if (!(await this.#rewarded('chance')) || !this.game.grantChance()) return false;
+    if (this.screen !== 'game' || this.adPending || !this.game.exhausted) return false;
+    const d = this.daily;
+    if (d && !this.#canWatchDailyAd()) return false;
+    if (this.#expireAttempt()) return false;
+    if (!(await this.#rewarded(d ? 'daily-chances' : 'chance')) || this.daily !== d) return false;
+    if (!this.game.grantChance(d ? MAX_CHANCES : 1)) return false;
+    if (d) d.adUsed = true;
     this.#persist(this.game.status);
     this.hideOverlay();
     this.setStatus(this.game.status);
-    this.#showMessage('out.back');
+    this.#showMessage(d ? 'out.backDaily' : 'out.back');
+    if (d) {
+      this.#startClock(); // el cronómetro sigue donde estaba
+      if (this.root.dataset.hidden === 'true') this.pause();
+    }
     return true;
   }
 
@@ -1415,10 +1429,10 @@ export class App {
     this.view.setHover(null);
     // Las indicaciones de las habilidades desaparecen al hacer un movimiento.
     this.#clearHint();
-    // Campaña (R6.1): un movimiento que hace imposible la figura se restaura y cuesta una
-    // oportunidad. Los retos diarios conservan su derrota.
+    // Un movimiento que hace imposible la figura (o, en la figura evolutiva, alguna de las que
+    // faltan) se restaura y cuesta una oportunidad: campaña (R6.1) y retos diarios (R6.2.1).
     const step = this.game.moves;
-    const result = this.daily ? this.game.remove(id) : this.game.attempt(id);
+    const result = this.game.attempt(id);
     clearTimeout(this.movingTimer);
     // El estado lógico ya es estable (y el error, si lo hay, contado): se guarda antes de la
     // animación (sobrevive a salir, recargar o cerrar mientras las piezas caen).
@@ -1470,12 +1484,11 @@ export class App {
     // mide en el toque final (no espera a la animación).
     if (this.daily) {
       if (status === STATUS.WON) this.#finishDaily();
-      else if (status === STATUS.LOST) {
-        this.#stopClock();
-        // Perder termina el intento oficial (R6.2).
-        if (this.daily.live) this.dailyStore.endAttempt(this.daily.day, 'lost', this.daily.base);
-        this.daily.live = false;
-      } else this.#saveAttempt();
+      else {
+        this.#saveAttempt();
+        // Sin oportunidades y con el anuncio ya usado, el intento oficial termina (R6.2.1).
+        if (this.game.exhausted && this.daily.adUsed) this.#endOfficial();
+      }
       return;
     }
     if (status === STATUS.WON) {
@@ -1531,15 +1544,7 @@ export class App {
 
   onLose({ silent = false } = {}) {
     if (!silent) this.audio.play('lose', { game: true });
-    // Figura evolutiva: las figuras formadas cuentan; reintentar (gratis) o volver al menú.
-    if (this.daily?.mode === 'evolution') return this.#onEvolutionEnd(false);
-    // Contrarreloj: practicar (gratis) o volver al menú.
-    if (this.daily) {
-      const { official } = this.daily;
-      this.showOverlay({ title: 'lose.title', text: official ? 'daily.officialLost' : 'lose.text', button: official ? 'daily.practice' : 'lose.retry', alt: 'daily.menu' }, () => this.requestRestart(), () => this.openMenu());
-      return;
-    }
-    // Campaña: solo con una partida guardada en derrota antes de R6.1 (ahora el tablero nunca queda
+    // Solo con una partida guardada en derrota antes de R6.1 (ahora el tablero nunca queda
     // sin solución). Se ofrece un reinicio gratuito.
     this.showOverlay({ title: 'lose.title', text: 'lose.oldText', button: 'out.retry' }, () => this.requestRestart());
   }
@@ -1608,12 +1613,69 @@ export class App {
     return !this.testMode && this.daily.day !== this.today();
   }
 
-  /** Guarda el tiempo y el tablero del intento oficial en curso. */
+  /**
+   * Intento oficial de un día anterior (pausado o sin oportunidades al cambiar la fecha): solo se
+   * podía retomar durante el mismo día. Abre el reto de hoy y devuelve true.
+   */
+  #expireAttempt() {
+    if (!this.daily?.live || !this.#dayChanged()) return false;
+    this.openDaily();
+    this.#showMessage('daily.expired', {}, 'warn');
+    return true;
+  }
+
+  /** ¿Puede dar la práctica de ese día sus 5 Fragmentos? Solo si el intento oficial terminó sin recompensa. */
+  #practiceDue(day) {
+    const { status } = this.dailyStore.official(day);
+    return status !== 'none' && status !== 'active' && !this.dailyStore.get(day)?.fragments && this.fragments.practiceDue(day);
+  }
+
+  /** ¿Se ofrece el anuncio de tres oportunidades? Una vez por intento; en la práctica, no. */
+  #canWatchDailyAd() {
+    const d = this.daily;
+    return !d.adUsed && (d.live || d.mode === 'evolution');
+  }
+
+  /** Termina el intento oficial sin superarlo. */
+  #endOfficial() {
+    if (!this.daily.live) return;
+    this.dailyStore.endAttempt(this.daily.day, 'lost', this.#elapsed());
+    this.daily.live = false;
+  }
+
+  /**
+   * Reto diario sin oportunidades (R6.2.1). El cronómetro se detiene y, en el contrarreloj, el
+   * tablero se oculta (como en la pausa) mientras se decide y durante el anuncio.
+   */
+  #onDailyExhausted() {
+    const d = this.daily;
+    this.#stopClock();
+    if (d.mode === 'evolution') return this.#onEvolutionEnd(false);
+    if (d.adUsed) this.#endOfficial();
+    if (d.live) {
+      this.showOverlay({ title: 'out.title', text: 'daily.outText', button: 'out.continue', alt: 'daily.endPractice' },
+        () => this.requestContinue(), () => this.endAndPractice());
+    } else {
+      this.showOverlay({
+        title: 'out.title', text: d.official ? 'daily.officialLost' : '', button: d.official ? 'daily.practice' : 'out.retry', alt: 'daily.menu',
+      }, () => this.requestRestart(), () => this.openMenu());
+    }
+  }
+
+  /** «Terminar y practicar»: cierra el intento oficial y empieza una práctica. */
+  endAndPractice() {
+    if (!this.daily?.live || this.adPending || !this.game.exhausted || this.#expireAttempt()) return false;
+    this.#endOfficial();
+    this.restart();
+    return true;
+  }
+
+  /** Guarda el tiempo, el tablero, los errores y el anuncio usado del intento oficial en curso. */
   #saveAttempt() {
     const d = this.daily;
     if (!d?.live || !d.started) return;
     d.savedMs = this.#elapsed();
-    this.dailyStore.saveAttempt(d.day, { ms: d.savedMs, removed: this.game.removed });
+    this.dailyStore.saveAttempt(d.day, { ms: d.savedMs, removed: this.game.removed, errors: this.game.errors, ad: d.adUsed });
   }
 
   /** Botón del menú: bloqueado hasta el nivel 8; si no, el resultado de hoy o el reto disponible. */
@@ -1634,6 +1696,7 @@ export class App {
     this.els.dailyFlame.hidden = !streak;
     this.els.dailyFlameN.textContent = streak ? String(streak) : '';
     const sub = !unlocked ? this.t('daily.locked', { n: DAILY_UNLOCK_LEVEL })
+      : mode === 'timed' && this.#practiceDue(this.today()) ? this.t('daily.overBonus')
       : !today ? this.t(mode === 'evolution' ? 'evo.new' : official === 'none' ? 'daily.new' : official === 'active' ? 'daily.active' : 'daily.over')
         : today.mode === 'evolution' ? this.t('evo.today', { stars: today.bestStars })
           : today.bestStars ? this.t('daily.today', { stars: today.bestStars, time: this.#time(today.bestMs) })
@@ -1678,6 +1741,7 @@ export class App {
       day, mode: kind, level, times: level.times ?? null, base: live ? attempt.ms : 0, since: null, started: false, finished: false,
       attemptReward: 0, bestBefore: this.dailyStore.get(day),
       official: kind === 'timed' && (live || attempt.status === 'none'), live, savedMs: 0,
+      adUsed: live && attempt.ad, // anuncio de tres oportunidades ya usado en este intento
     };
     this.root.dataset.mode = 'daily';
     this.root.dataset.dailyMode = kind;
@@ -1685,6 +1749,10 @@ export class App {
     this.root.dataset.dailyChallenge = level.id;
     const resumed = live ? replayAttempt(level, attempt) : null;
     this.game = resumed ?? new Game(level);
+    if (live) {
+      this.game.errors = attempt.errors;
+      this.game.chances = attemptChances(attempt);
+    }
     this.root.dataset.resumed = String(Boolean(resumed));
     this.#renderLevelInfo();
     renderTarget(this.els.target, level);
@@ -1730,7 +1798,9 @@ export class App {
     }
     this.els.dailyIntro.hidden = true;
     d.started = true;
-    this.#startClock();
+    // Retomado sin oportunidades: vuelve a la misma decisión, con el cronómetro parado.
+    if (this.game.exhausted) this.#onExhausted({ silent: true });
+    else this.#startClock();
     return true;
   }
 
@@ -1765,7 +1835,7 @@ export class App {
     this.#renderStreak();
     const evolution = this.daily.mode === 'evolution';
     this.els.dailyTitle.textContent = this.t(evolution ? 'evo.title' : 'daily.title');
-    this.els.dailyRules.textContent = this.t(evolution ? 'evo.rules' : this.daily.official ? 'daily.rules' : 'daily.rulesPractice');
+    this.els.dailyRules.textContent = this.t(evolution ? 'evo.rules' : this.daily.official ? 'daily.rules' : this.#practiceDue(this.daily.day) ? 'daily.rulesBonus' : 'daily.rulesPractice');
     this.els.dailyIntro.dataset.dailyMode = this.daily.mode;
     this.els.dailyDate.textContent = evolution ? this.#dailyDate() : `${this.t('daily.mode')} · ${this.#dailyDate()}`;
     this.els.dailyStartBtn.textContent = this.t(evolution || (this.daily.official && !this.daily.live) ? 'daily.start' : this.daily.live ? 'daily.continue' : 'daily.practice');
@@ -1842,7 +1912,8 @@ export class App {
 
   /**
    * Reto superado. Intento oficial: se registran el tiempo, las estrellas y los Fragmentos.
-   * Práctica: solo se muestra el tiempo.
+   * Práctica: solo se muestra el tiempo y, si el intento oficial no dio nada, paga 5 Fragmentos
+   * una vez al día (R6.2.1), sin tocar el registro del reto.
    */
   #finishDaily() {
     this.#stopClock();
@@ -1854,6 +1925,10 @@ export class App {
     const out = d.live ? this.dailyStore.finish({ day: d.day, challenge: d.level.id, ms, stars }) : null;
     d.live = false;
     this.lastDaily = { ms, stars, official: Boolean(out), reward: out?.reward ?? 0 };
+    if (!out && this.#practiceDue(d.day)) {
+      this.lastDaily.reward = this.fragments.practice(d.day);
+      this.#renderLevelInfo(); // ya no quedan Fragmentos por ganar
+    }
     if (out) this.fragments.daily(d.day, out.entry.fragments); // R4.1: al saldo, solo la diferencia
   }
 
@@ -1904,17 +1979,22 @@ export class App {
     this.#showMessage('evo.stageDone', { n: this.game.stage, next: this.game.stage + 1 });
   }
 
-  /** Fin del intento (las tres figuras o sin solución): figuras formadas, estrellas y Fragmentos. */
+  /**
+   * Fin del intento (las tres figuras o sin oportunidades): figuras formadas, estrellas y
+   * Fragmentos. Sin oportunidades, el tablero sigue en su último estado válido: reintentar gratis
+   * o, una vez por intento, continuar con un anuncio.
+   */
   #onEvolutionEnd(won) {
     const d = this.daily;
     const n = this.game.stage;
     const prev = d.bestBefore;
     const before = prev && prev.challenge === d.level.id && prev.mode === 'evolution' ? prev.bestStars : 0;
     const note = before && n > before ? 'evo.record' : before > n ? 'evo.bestToday' : '';
+    const ad = !won && this.#canWatchDailyAd();
     this.showOverlay({
-      title: won ? 'evo.winTitle' : 'evo.lost', text: 'evo.formed', stars: n, showStars: true, note,
-      reward: d.attemptReward, params: { n, best: before }, button: won ? 'daily.retry' : 'lose.retry', alt: 'daily.menu',
-    }, () => this.requestRestart(), () => this.openMenu());
+      title: won ? 'evo.winTitle' : 'out.title', text: 'evo.formed', stars: n, showStars: true, note,
+      reward: d.attemptReward, params: { n, best: before }, button: won ? 'daily.retry' : 'out.retry', alt: ad ? 'out.continue' : 'daily.menu',
+    }, () => this.requestRestart(), () => (ad ? this.requestContinue() : this.openMenu()));
   }
 
   /** Fin del modo diario (al salir de la partida): vuelve el modo campaña. */
@@ -1930,6 +2010,7 @@ export class App {
     delete this.root.dataset.dailyMode;
     delete this.root.dataset.stage;
     if (this.els) {
+      this.els.dailyTag.hidden = true;
       this.els.dailyClock.hidden = true;
       this.els.dailyIntro.hidden = true;
       this.els.evoRow.hidden = true;
