@@ -7,7 +7,7 @@
 // última publicada, se recarga una vez. La partida está guardada, así que no se pierde nada.
 // En desarrollo (sin data-build) no hace nada.
 
-import { STORAGE_PREFIX } from './storage.js?v=e9f96c2';
+import { STORAGE_PREFIX } from './storage.js?v=161a210';
 
 // Recarga ya hecha por versión, por publicación (la demo y la versión de revisión, aparte).
 const KEY = `${STORAGE_PREFIX}.reloadedFor`;

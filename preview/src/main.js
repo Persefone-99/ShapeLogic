@@ -9,32 +9,35 @@
 // ?shoptest=1 (revisión de la tienda): juego normal con almacenamiento propio, que empieza con
 // 3.000 Fragmentos y los 100 niveles desbloqueados; se compra, equipa y guarda de verdad, sin
 // tocar el progreso ni el saldo reales (ver seedShopTest en ui/storage.js).
-import { LEVELS } from './core/levels.js?v=e9f96c2';
-import { DEMO_LEVELS } from './core/demo-levels.js?v=e9f96c2';
-import { devAbilities } from './core/abilities.js?v=e9f96c2';
-import { App, testLevelFromQuery } from './ui/app.js?v=e9f96c2';
-import { AudioEngine } from './audio/engine.js?v=e9f96c2';
-import { SimulatedRewardedAds } from './ui/ads-sim.js?v=e9f96c2';
-import { keepBuildFresh } from './ui/freshness.js?v=e9f96c2';
+// En la versión de entrega (<html data-release="true">) ninguno de estos parámetros se activa.
+import { LEVELS } from './core/levels.js?v=161a210';
+import { DEMO_LEVELS } from './core/demo-levels.js?v=161a210';
+import { devAbilities } from './core/abilities.js?v=161a210';
+import { App, testLevelFromQuery } from './ui/app.js?v=161a210';
+import { AudioEngine } from './audio/engine.js?v=161a210';
+import { SimulatedRewardedAds } from './ui/ads-sim.js?v=161a210';
+import { keepBuildFresh } from './ui/freshness.js?v=161a210';
 import {
   browserStorage, createAbilityStore, createCosmeticsStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage,
-  readSavedRewards, seedShopTest, SHOP_TEST,
-} from './ui/storage.js?v=e9f96c2';
-import { AD_REWARD } from './core/fragments.js?v=e9f96c2';
+  readSavedRewards, RELEASE, seedShopTest, SHOP_TEST,
+} from './ui/storage.js?v=161a210';
+import { AD_REWARD } from './core/fragments.js?v=161a210';
 
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
-const demoIndex = testLevelFromQuery(location.search, DEMO_LEVELS.length, 'demo');
+// Versión de entrega: los parámetros de desarrollo se ignoran (como si la dirección no los tuviera).
+const search = RELEASE ? '' : location.search;
+const demoIndex = testLevelFromQuery(search, DEMO_LEVELS.length, 'demo');
 const demo = demoIndex !== null;
 const levels = demo ? DEMO_LEVELS : LEVELS;
 // ?daily (reto de hoy) o ?daily=N (contrarreloj N); ?evo o ?evo=N (figura evolutiva N, R3.3).
 // Siempre en modo prueba: no hace falta el nivel 15 y no se guarda nada.
-const query = new URLSearchParams(location.search);
+const query = new URLSearchParams(search);
 const evoParam = demo ? null : query.get('evo');
 const dailyParam = demo ? null : evoParam ?? query.get('daily');
 const dailyTest = dailyParam !== null;
 const dailyMode = evoParam !== null ? 'evolution' : null;
 const dailyStart = dailyTest && /^\d+$/.test(dailyParam.trim()) ? Number(dailyParam) - 1 : null;
-const testIndex = demo ? demoIndex : dailyTest ? null : testLevelFromQuery(location.search, LEVELS.length);
+const testIndex = demo ? demoIndex : dailyTest ? null : testLevelFromQuery(search, LEVELS.length);
 const testMode = testIndex !== null || dailyTest;
 const storage = browserStorage();
 // Revisión de la tienda: siembra su almacenamiento propio la primera vez (no en modo prueba).

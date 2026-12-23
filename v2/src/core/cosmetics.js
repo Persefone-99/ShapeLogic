@@ -5,6 +5,10 @@
 // se pagan con Fragmentos (core/fragments.js: `purchases`); equipar lo adquirido es gratis y
 // cualquier material se combina con cualquier fondo. No hay compras con dinero real.
 //
+// Precios (ajuste de la segunda entrega, D-57): materiales 60–170 y fondos 90–300; la Colección
+// completa cuesta 1.720. Cada compra guarda lo que se pagó (core/fragments.js, `purchases`), así
+// que un cambio de precio no afecta a las compras anteriores ni al saldo.
+//
 // Prism Collection (R5.3): fondos animados (`animated: true`, `line: 'prism'`). Se compran y
 // equipan igual que los demás; solo cambia su presentación en la tienda y que tienen capas
 // decorativas animadas (css/style.css y src/ui/prism.js). Ninguno da ventajas en el juego.
@@ -19,11 +23,11 @@ export const DEFAULT_BACKDROP = 'refraction';
 
 export const MATERIALS = Object.freeze([
   { id: 'refraction', name: 'Refraction', price: 0 },
-  { id: 'obsidian', name: 'Obsidian', price: 40 },
-  { id: 'opal', name: 'Opal', price: 80 },
-  { id: 'titanium', name: 'Titanium', price: 100 },
-  { id: 'hologram', name: 'Hologram', price: 120 },
-  { id: 'ceramic', name: 'Ceramic', price: 140 },
+  { id: 'obsidian', name: 'Obsidian', price: 60 },
+  { id: 'opal', name: 'Opal', price: 110 },
+  { id: 'titanium', name: 'Titanium', price: 130 },
+  { id: 'hologram', name: 'Hologram', price: 150 },
+  { id: 'ceramic', name: 'Ceramic', price: 170 },
 ].map(Object.freeze));
 
 /** Elementos retirados (R5.7): claves de compra del monedero («material:stardust»). */
@@ -31,12 +35,12 @@ export const RETIRED_ITEMS = Object.freeze(['material:liquid-prism', 'material:p
 
 export const BACKDROPS = Object.freeze([
   { id: 'refraction', name: 'Refraction', price: 0 },
-  { id: 'obsidian', name: 'Obsidian Depths', price: 60 },
-  { id: 'spectrum', name: 'Spectrum Veil', price: 90 },
-  { id: 'aurora', name: 'Aurora Chamber', price: 120 },
-  { id: 'eclipse', name: 'Eclipse', price: 160, animated: true, line: 'prism' },
-  { id: 'abyss', name: 'Abyss', price: 220, animated: true, line: 'prism' },
-  { id: 'fractured', name: 'Fractured Reality', price: 270, animated: true, line: 'prism' },
+  { id: 'obsidian', name: 'Obsidian Depths', price: 90 },
+  { id: 'spectrum', name: 'Spectrum Veil', price: 120 },
+  { id: 'aurora', name: 'Aurora Chamber', price: 150 },
+  { id: 'eclipse', name: 'Eclipse', price: 190, animated: true, line: 'prism' },
+  { id: 'abyss', name: 'Abyss', price: 250, animated: true, line: 'prism' },
+  { id: 'fractured', name: 'Fractured Reality', price: 300, animated: true, line: 'prism' },
 ].map(Object.freeze));
 
 export const CATEGORIES = Object.freeze({ material: MATERIALS, backdrop: BACKDROPS });
@@ -49,7 +53,7 @@ export function cosmetic(kind, id) {
 /** ¿Elemento de la Prism Collection (animado)? */
 export const isAnimated = (kind, id) => cosmetic(kind, id)?.animated === true;
 
-/** Coste de toda la Colección (R5.3: 2.090 Fragmentos; R5.7, sin los materiales retirados: 1.400). */
+/** Coste de toda la Colección (R5.3: 2.090 Fragmentos; R5.7, sin los materiales retirados: 1.400; ajuste de precios de la segunda entrega: 1.720). */
 export const collectionTotal = () => [...MATERIALS, ...BACKDROPS].reduce((sum, item) => sum + item.price, 0);
 
 /** Clave de compra en el monedero: «material:opal», «backdrop:aurora». */

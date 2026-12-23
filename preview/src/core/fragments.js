@@ -23,8 +23,8 @@
 // Elementos retirados (R5.7): su compra se quita del monedero y el saldo, que es lo ganado menos
 // lo gastado, recupera exactamente lo pagado. Sin la compra no hay nada que devolver otra vez,
 // y lo ganado no cambia: no se duplica ninguna recompensa.
-import { MAX_STARS } from './stars.js?v=e9f96c2';
-import { DAILY_MAX } from './daily.js?v=e9f96c2';
+import { MAX_STARS } from './stars.js?v=161a210';
+import { DAILY_MAX } from './daily.js?v=161a210';
 
 export const FRAGMENTS_VERSION = 1;
 export const FIRST_CLEAR_REWARD = 5;

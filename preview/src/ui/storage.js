@@ -1,14 +1,14 @@
 // Guardado del progreso en localStorage, tolerante a fallos: si el almacenamiento no
 // existe, está bloqueado o lleno, el juego sigue funcionando con el progreso en memoria.
-import { parseProgress, serializeProgress } from '../core/progress.js?v=e9f96c2';
-import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=e9f96c2';
-import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=e9f96c2';
-import { bestAfter, levelStars, parseStars, serializeStars } from '../core/stars.js?v=e9f96c2';
+import { parseProgress, serializeProgress } from '../core/progress.js?v=161a210';
+import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=161a210';
+import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=161a210';
+import { bestAfter, levelStars, parseStars, serializeStars } from '../core/stars.js?v=161a210';
 import {
   balance, creditAd, creditDaily, creditLevel, migrateWallet, parseWallet, purchase, refundRetired, serializeWallet, spent,
-} from '../core/fragments.js?v=e9f96c2';
-import { emptyEquipped, isOwned, parseEquipped, RETIRED_ITEMS, serializeEquipped } from '../core/cosmetics.js?v=e9f96c2';
-import { parseDaily, recordDaily, serializeDaily, totalFragments } from '../core/daily.js?v=e9f96c2';
+} from '../core/fragments.js?v=161a210';
+import { emptyEquipped, isOwned, parseEquipped, RETIRED_ITEMS, serializeEquipped } from '../core/cosmetics.js?v=161a210';
+import { parseDaily, recordDaily, serializeDaily, totalFragments } from '../core/daily.js?v=161a210';
 
 /**
  * Prefijo de todas las claves de localStorage. Por defecto 'shape-logic'. Una publicación
@@ -19,9 +19,21 @@ import { parseDaily, recordDaily, serializeDaily, totalFragments } from '../core
  * Revisión de la tienda (?shoptest=1): el prefijo lleva «-shoptest» (p. ej.
  * shape-logic-preview-shoptest), así que su saldo, compras y progreso no tocan los reales.
  */
+/**
+ * Versión de entrega (<html data-release="true">, tools/publish-pages.ps1 -Release): los modos de
+ * desarrollo (?shoptest, ?level, ?demo, ?daily y ?evo) no se activan. La versión de revisión y
+ * el entorno local no llevan la marca y los conservan.
+ */
+export const RELEASE = (() => {
+  try {
+    return globalThis.document?.documentElement?.dataset?.release === 'true';
+  } catch {
+    return false;
+  }
+})();
 export const SHOP_TEST = (() => {
   try {
-    return Boolean(globalThis.document) && new URLSearchParams(globalThis.location?.search ?? '').get('shoptest') === '1';
+    return !RELEASE && Boolean(globalThis.document) && new URLSearchParams(globalThis.location?.search ?? '').get('shoptest') === '1';
   } catch {
     return false;
   }

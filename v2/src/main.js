@@ -10,18 +10,18 @@
 // 3.000 Fragmentos y los 100 niveles desbloqueados; se compra, equipa y guarda de verdad, sin
 // tocar el progreso ni el saldo reales (ver seedShopTest en ui/storage.js).
 // En la versión de entrega (<html data-release="true">) ninguno de estos parámetros se activa.
-import { LEVELS } from './core/levels.js?v=8d1a634';
-import { DEMO_LEVELS } from './core/demo-levels.js?v=8d1a634';
-import { devAbilities } from './core/abilities.js?v=8d1a634';
-import { App, testLevelFromQuery } from './ui/app.js?v=8d1a634';
-import { AudioEngine } from './audio/engine.js?v=8d1a634';
-import { SimulatedRewardedAds } from './ui/ads-sim.js?v=8d1a634';
-import { keepBuildFresh } from './ui/freshness.js?v=8d1a634';
+import { LEVELS } from './core/levels.js?v=161a210';
+import { DEMO_LEVELS } from './core/demo-levels.js?v=161a210';
+import { devAbilities } from './core/abilities.js?v=161a210';
+import { App, testLevelFromQuery } from './ui/app.js?v=161a210';
+import { AudioEngine } from './audio/engine.js?v=161a210';
+import { SimulatedRewardedAds } from './ui/ads-sim.js?v=161a210';
+import { keepBuildFresh } from './ui/freshness.js?v=161a210';
 import {
   browserStorage, createAbilityStore, createCosmeticsStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage,
   readSavedRewards, RELEASE, seedShopTest, SHOP_TEST,
-} from './ui/storage.js?v=8d1a634';
-import { AD_REWARD } from './core/fragments.js?v=8d1a634';
+} from './ui/storage.js?v=161a210';
+import { AD_REWARD } from './core/fragments.js?v=161a210';
 
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 // Versión de entrega: los parámetros de desarrollo se ignoran (como si la dirección no los tuviera).
