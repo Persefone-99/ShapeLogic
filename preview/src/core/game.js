@@ -1,16 +1,22 @@
-// Estado de una partida: eliminación, historial (para el futuro "deshacer"),
-// reinicio y estado de victoria o derrota. Sin DOM.
+// Estado de una partida: eliminación, historial, reinicio y estado de victoria o derrota. Sin DOM.
+//
+// Oportunidades (R6.1, D-58): en la campaña cada intento empieza con MAX_CHANCES. `attempt()`
+// elimina una pieza y, si el solucionador indica que la figura ya no se puede formar, restaura el
+// estado anterior, suma un error y resta una oportunidad. Los retos diarios siguen usando
+// `remove()`: allí un estado sin solución es una derrota.
 //
 // Figura evolutiva (R3.3): si el nivel tiene `targets` (varias figuras en orden), la partida
 // avanza de etapa al formar la figura actual, sin reiniciar ni añadir piezas, y se gana al
 // formar la última. La derrota se declara cuando la figura actual ya no se puede formar: las
 // figuras completadas cuentan aunque después no se pueda seguir.
-import { clonePieces, pieceIdAt } from './grid.js?v=161a210';
-import { initialState } from './level.js?v=161a210';
-import { lockedIds, matchesTarget, removalGroup, removePiece } from './rules.js?v=161a210';
-import { isSolvable, solveSequence } from './solver.js?v=161a210';
+import { clonePieces, pieceIdAt } from './grid.js?v=539a60a';
+import { initialState } from './level.js?v=539a60a';
+import { lockedIds, matchesTarget, removalGroup, removePiece } from './rules.js?v=539a60a';
+import { isSolvable, solveSequence } from './solver.js?v=539a60a';
 
 export const STATUS = Object.freeze({ PLAYING: 'playing', WON: 'won', LOST: 'lost' });
+/** Oportunidades de cada intento de la campaña (R6.1). */
+export const MAX_CHANCES = 3;
 
 export class Game {
   constructor(level) {
@@ -26,11 +32,16 @@ export class Game {
     this.state = initialState(this.level);
     this.history = [];
     // Piezas protegidas (habilidad Protección): no se pueden eliminar en todo el intento.
-    // Se conservan al deshacer; reiniciar las quita.
+    // Se conservan al restaurar un movimiento; reiniciar las quita.
     this.protected = new Set();
     this.removed = [];
     this.moves = 0;
-    // Veces que se ha deshecho en este intento (estrellas, R3.1). Reiniciar empieza de cero.
+    // Errores acumulados (deciden las estrellas) y oportunidades que quedan (R6.1). Son cosas
+    // distintas: recuperar una oportunidad no borra errores. Reiniciar empieza de cero.
+    this.errors = 0;
+    this.chances = MAX_CHANCES;
+    // Veces que se ha deshecho (R3.1). La interfaz ya no lo ofrece desde R6.1; se conserva para
+    // leer las partidas guardadas de versiones anteriores (savegame.js).
     this.undos = 0;
     // Figura evolutiva: etapa actual (figuras ya formadas). Reiniciar vuelve a la primera.
     this.stage = 0;
@@ -65,7 +76,7 @@ export class Game {
    *          (fija, protegida o vinculada a una protegida).
    */
   remove(pieceId) {
-    if (this.status !== STATUS.PLAYING) return null;
+    if (this.status !== STATUS.PLAYING || this.exhausted) return null;
     if (!this.state.pieces.some((p) => p.id === pieceId)) return null;
     if (this.isLocked(pieceId)) return null;
     this.history.push(this.snapshot());
@@ -77,6 +88,39 @@ export class Game {
     const before = this.stage;
     this.status = this.#evaluate();
     return { removed: pieceId, group, falls, status: this.status, stage: this.stage, advanced: this.stage > before };
+  }
+
+  /** ¿Sin oportunidades? El tablero queda en su último estado válido y no admite eliminaciones. */
+  get exhausted() {
+    return this.chances <= 0;
+  }
+
+  /**
+   * Movimiento de la campaña (R6.1): como `remove()`, pero si la figura deja de ser posible se
+   * restaura el estado anterior (piezas, posiciones tras la gravedad y protecciones) y cuenta un
+   * error, también uno solo si era una pareja vinculada. `pieces` es el tablero tras la gravedad,
+   * para poder dibujar el movimiento antes de restaurarlo.
+   * @returns {(ReturnType<Game['remove']> & { mistake: boolean, pieces: object[] }) | null}
+   */
+  attempt(pieceId) {
+    const result = this.remove(pieceId);
+    if (!result) return null;
+    const pieces = this.state.pieces;
+    if (result.status !== STATUS.LOST) return { ...result, mistake: false, pieces };
+    this.#rewind();
+    this.errors += 1;
+    this.chances -= 1;
+    return { ...result, status: this.status, mistake: true, pieces };
+  }
+
+  /**
+   * Recupera una oportunidad (anuncio recompensado) solo si no queda ninguna: repetirlo no suma
+   * más. El tablero y los errores acumulados no cambian.
+   */
+  grantChance() {
+    if (!this.exhausted || this.status !== STATUS.PLAYING) return false;
+    this.chances = 1;
+    return true;
   }
 
   /** Grupo que desaparece al eliminar la pieza: ella y su pareja vinculada (si sigue). */
@@ -104,11 +148,8 @@ export class Game {
     };
   }
 
-  /**
-   * Restaura el estado anterior al último movimiento (también desde una derrota). Base
-   * técnica del botón «deshacer» de la interfaz, que pide un anuncio recompensado (D-09).
-   */
-  undo() {
+  /** Restaura el estado anterior al último movimiento (también desde una derrota). */
+  #rewind() {
     const previous = this.history.pop();
     if (!previous) return false;
     this.state = { ...this.state, pieces: clonePieces(previous.pieces) };
@@ -117,6 +158,12 @@ export class Game {
     this.stage = previous.stage ?? 0;
     // Las protecciones se conservan: el estado se recalcula teniéndolas en cuenta.
     this.status = this.protected.size ? this.#evaluate() : previous.status;
+    return true;
+  }
+
+  /** Deshace el último movimiento. Sin acceso desde la interfaz desde R6.1 (D-58). */
+  undo() {
+    if (!this.#rewind()) return false;
     this.undos += 1;
     return true;
   }
@@ -137,7 +184,7 @@ export class Game {
    * eliminar (fija, o protegida directa o indirectamente): así nunca se gasta una carga en vano.
    */
   protect(pieceId) {
-    if (this.status !== STATUS.PLAYING || !this.state.pieces.some((p) => p.id === pieceId)) return false;
+    if (this.status !== STATUS.PLAYING || this.exhausted || !this.state.pieces.some((p) => p.id === pieceId)) return false;
     if (this.isLocked(pieceId)) return false;
     this.protected.add(pieceId);
     this.status = this.#evaluate();

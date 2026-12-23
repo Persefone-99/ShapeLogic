@@ -2,12 +2,18 @@
 // segura (sin DOM ni almacenamiento).
 //
 // Se guarda, por nivel: el tablero actual (posición de cada pieza), las piezas eliminadas
-// en orden, la instantánea necesaria para deshacer el último movimiento y el estado
-// (en juego o derrota), además de las veces que se ha deshecho en el intento (estrellas,
-// R3.1; ausente en partidas anteriores = 0). Al recuperar, la partida se reconstruye repitiendo las
+// en orden, la instantánea anterior al último movimiento, el estado y, desde R6.1, los errores
+// acumulados y las oportunidades restantes del intento.
+//
+// Partidas anteriores a R6.1 (sin `errors`): cada vez que se deshizo (`undos`, R3.1; ausente = 0)
+// cuenta como un error, así la puntuación posible no cambia (0 → 3 ★, 1 → 2 ★, 2 o más → 1 ★), y
+// las oportunidades son las que quedarían, con una como mínimo para poder seguir jugando. Una
+// partida guardada en derrota se recupera como tal y la interfaz ofrece reiniciar gratis.
+//
+// Al recuperar, la partida se reconstruye repitiendo las
 // eliminaciones desde el nivel original y se comprueba que coincide con lo guardado; así
 // un dato dañado o de una versión anterior del nivel nunca produce un tablero imposible.
-import { Game, STATUS } from './game.js?v=161a210';
+import { Game, MAX_CHANCES, STATUS } from './game.js?v=539a60a';
 
 export const SAVE_VERSION = 1;
 
@@ -30,13 +36,13 @@ const compact = (pieces) => pieces.map((p) => [p.id, p.cells.map(([x, y]) => [x,
 
 /**
  * Datos de una partida en curso o perdida (JSON). Una partida ganada, o sin movimientos,
- * protecciones ni deshacer, no se guarda: devuelve null. (Si se ha deshecho hasta el
- * principio, se guarda igualmente para no perder el contador de deshacer del intento.)
+ * protecciones ni errores, no se guarda: devuelve null. (Con un error y ningún movimiento válido
+ * se guarda igualmente: salir y volver no devuelve oportunidades ni borra errores.)
  */
 export function serializeGame(game) {
   const guarded = [...(game.protected ?? [])];
-  const undos = game.undos ?? 0;
-  if (game.status === STATUS.WON || (game.removed.length === 0 && guarded.length === 0 && undos === 0)) return null;
+  const { undos, errors, chances } = game;
+  if (game.status === STATUS.WON || (game.removed.length === 0 && guarded.length === 0 && undos === 0 && errors === 0)) return null;
   const last = game.history[game.history.length - 1] ?? null;
   return {
     version: SAVE_VERSION,
@@ -48,7 +54,21 @@ export function serializeGame(game) {
     undo: last ? { removed: [...last.removed], pieces: compact(last.pieces), status: last.status } : null,
     protected: guarded,
     undos,
+    errors,
+    chances,
   };
+}
+
+/**
+ * Errores y oportunidades de una partida guardada, o null si no son coherentes: los tres primeros
+ * errores restan una oportunidad cada uno; después solo puede haber 0 o 1 (la del anuncio).
+ */
+function readChances(data, undos) {
+  if (data.errors === undefined) return { errors: undos, chances: Math.max(1, MAX_CHANCES - undos) }; // anterior a R6.1
+  const { errors, chances } = data;
+  if (!Number.isInteger(errors) || errors < 0 || !Number.isInteger(chances)) return null;
+  const valid = errors < MAX_CHANCES ? chances === MAX_CHANCES - errors : chances === 0 || chances === 1;
+  return valid ? { errors, chances } : null;
 }
 
 const sameJSON = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -66,7 +86,9 @@ export function restoreGame(level, data) {
     const isIds = (list) => Array.isArray(list) && list.every((id) => typeof id === 'string');
     const undos = data.undos ?? 0; // partidas anteriores a R3.1: sin contador
     if (!Number.isInteger(undos) || undos < 0) return { game: null, issue: 'dañado' };
-    if (!isIds(data.removed) || !isIds(guarded) || (data.removed.length === 0 && guarded.length === 0 && undos === 0)) {
+    const tries = readChances(data, undos);
+    if (!tries) return { game: null, issue: 'dañado' };
+    if (!isIds(data.removed) || !isIds(guarded) || (data.removed.length === 0 && guarded.length === 0 && undos === 0 && tries.errors === 0)) {
       return { game: null, issue: 'dañado' };
     }
     const game = new Game(level);
@@ -89,6 +111,8 @@ export function restoreGame(level, data) {
       && undoOk;
     if (!consistent) return { game: null, issue: 'dañado' };
     game.undos = undos;
+    game.errors = tries.errors;
+    game.chances = tries.chances;
     return { game, issue: null };
   } catch {
     return { game: null, issue: 'dañado' };

@@ -214,7 +214,7 @@ html { background: var(--bg); }
 
 .board-area { flex: 1 1 auto; min-height: 0; position: relative; display: flex; }
 
-.hint { margin: 0; text-align: center; font-size: 12px; color: var(--muted); letter-spacing: 0.02em; }
+.hint { margin: 0; text-align: center; font-size: 12px; line-height: 1.35; color: var(--muted); letter-spacing: 0.02em; }
 
 /* ---------- Cuadrículas ---------- */
 .grid {
@@ -277,7 +277,7 @@ html { background: var(--bg); }
 }
 @keyframes board-sweep { from { background-position: 100% 0; } to { background-position: 0 0; opacity: 0; } }
 /* Derrota: el tablero se apaga ligeramente bajo el mensaje. */
-[data-status="lost"] .board { filter: saturate(0.35) brightness(0.75); border-color: rgba(255, 122, 107, 0.45); }
+[data-status="lost"] .board, [data-status="out"] .board { filter: saturate(0.35) brightness(0.75); border-color: rgba(255, 122, 107, 0.45); }
 
 /* Figura objetivo: holograma (proyección cian, líneas de escaneo y barrido). */
 .target {
@@ -480,10 +480,10 @@ html { background: var(--bg); }
 [data-status="won"] .overlay { background: transparent; align-items: flex-start; padding-top: 10px; }
 [data-status="won"] .overlay-card { --edge-fx: linear-gradient(100deg, var(--win), #4dffc3 55%, var(--accent)); box-shadow: 0 0 24px rgba(157, 255, 106, 0.22), 0 20px 50px rgba(0, 0, 0, 0.45); }
 [data-status="won"] .overlay-title { color: var(--win); text-shadow: 0 0 12px rgba(157, 255, 106, 0.45); }
-[data-status="lost"] .overlay-card { --edge-fx: linear-gradient(100deg, var(--lose), var(--magenta)); box-shadow: 0 0 24px rgba(255, 122, 107, 0.2), 0 20px 50px rgba(0, 0, 0, 0.5); }
-[data-status="lost"] .overlay-title { color: #ffb4aa; text-shadow: 0 0 10px rgba(255, 122, 107, 0.35); }
-[data-status="lost"] .overlay-btn { border-color: rgba(255, 122, 107, 0.75); }
-[data-status="lost"] .overlay-btn:hover { box-shadow: 0 0 12px rgba(255, 122, 107, 0.35); }
+:is([data-status="lost"], [data-status="out"]) .overlay-card { --edge-fx: linear-gradient(100deg, var(--lose), var(--magenta)); box-shadow: 0 0 24px rgba(255, 122, 107, 0.2), 0 20px 50px rgba(0, 0, 0, 0.5); }
+:is([data-status="lost"], [data-status="out"]) .overlay-title { color: #ffb4aa; text-shadow: 0 0 10px rgba(255, 122, 107, 0.35); }
+:is([data-status="lost"], [data-status="out"]) .overlay-btn { border-color: rgba(255, 122, 107, 0.75); }
+:is([data-status="lost"], [data-status="out"]) .overlay-btn:hover { box-shadow: 0 0 12px rgba(255, 122, 107, 0.35); }
 
 @keyframes fade-in { from { opacity: 0; } }
 @keyframes card-in { from { opacity: 0; transform: scale(0.92); } }
@@ -928,25 +928,42 @@ html { background: var(--bg); }
 .demo-ad-left { margin: 0; color: var(--muted); font: 13px var(--font-tech); letter-spacing: 0.06em; }
 @keyframes demo-ad-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
-/* Deshacer: botón de icono, como la pausa, con una marca dorada de anuncio (▶) en la esquina.
-   Reiniciar (gratuito) conserva su texto: así no se confunden ↶ y ↺. */
-.undo-btn { min-width: 44px; font-size: 18px; line-height: 1; }
-.ad-mark {
+/* Oportunidades (R6.1): tres cristales en el encabezado; iluminados los disponibles y apagados los
+   perdidos. Sin filtros ni animaciones continuas. */
+.chances { flex: none; display: flex; align-items: center; gap: 4px; }
+.chance { display: block; width: 12px; height: 18px; }
+.chance-icon { display: block; width: 100%; height: 100%; overflow: visible; }
+.ch-body { fill: rgba(170, 190, 255, 0.05); }
+.ch-facet { fill: transparent; }
+.ch-edge { fill: none; stroke: rgba(170, 190, 255, 0.34); stroke-width: 1.3; stroke-linejoin: round; }
+.chance.is-on .ch-body { fill: rgba(77, 232, 255, 0.42); }
+.chance.is-on .ch-facet { fill: rgba(214, 244, 255, 0.72); }
+.chance.is-on .ch-edge { stroke: #8ff0ff; }
+.chance.is-lost { animation: chance-lost 600ms ease-out; }
+.chance.is-lost .ch-edge { animation: chance-edge 600ms ease-out; }
+@keyframes chance-edge { from { stroke: #ff9a8d; } }
+@media (max-width: 360px) { .chances { gap: 3px; } .chance { width: 10px; height: 15px; } }
+@keyframes chance-lost { 0% { transform: scale(1); } 30% { transform: scale(1.3); } 100% { transform: scale(1); } }
+.app[data-mode="daily"] .chances { display: none; } /* los retos diarios conservan sus reglas */
+
+/* Movimiento incorrecto (R6.1): filo rojizo del tablero que se desvanece y borde de aviso en las
+   piezas que vuelven. Breve y sin tapar nada. */
+.board.mistake::after {
+  content: '';
   position: absolute;
-  top: 3px;
-  right: 3px;
-  width: 0;
-  height: 0;
-  border-style: solid;
-  border-width: 3.5px 0 3.5px 6px;
-  border-color: transparent transparent transparent var(--protect);
-  filter: drop-shadow(0 0 2px rgba(255, 201, 77, 0.7));
+  inset: 0;
+  pointer-events: none;
+  box-shadow: inset 0 0 0 2px rgba(255, 122, 107, 0.55), inset 0 0 24px rgba(255, 122, 107, 0.2);
+  animation: mistake-fade 650ms ease-out forwards;
 }
-.undo-btn:disabled .ad-mark { opacity: 0.4; }
-/* «Sin solución»: Reintentar (gratuito) como acción principal; Deshacer con anuncio, secundaria. */
-.result-overlay .overlay-btn, .result-overlay .overlay-undo-btn { display: block; min-width: 180px; margin: 0 auto; }
+@keyframes mistake-fade { to { opacity: 0; } }
+.piece.returned .g-edge { stroke: #ff9a8d; }
+
+/* Mensaje del tablero: acción principal gratuita (Reintentar) y, debajo, la secundaria (Continuar
+   con anuncio, o Menú en los retos diarios). */
+.result-overlay .overlay-btn, .result-overlay .overlay-alt-btn { display: block; min-width: 180px; margin: 0 auto; }
 .result-overlay .overlay-btn { margin-top: 4px; padding: 11px 18px; font-size: 16px; }
-.result-overlay .overlay-undo-btn { margin-top: 10px; padding: 6px 12px; font-size: 13px; color: #c3cbe6; }
+.result-overlay .overlay-alt-btn { margin-top: 10px; padding: 11px 12px; font-size: 13px; color: #c3cbe6; }
 
 /* Pieza protegida (Protección): contorno y escudo dorados durante todo el intento; acompaña
    a la pieza al caer. Al intentar eliminarla, el escudo late un instante. */
@@ -1208,8 +1225,6 @@ html { background: var(--bg); }
 .daily-time { min-width: 3.1em; text-align: right; }
 .daily-goal { gap: 1px; }
 .daily-goal .star { width: 11px; height: 11px; }
-/* Sin deshacer en el reto diario. */
-.app[data-mode="daily"] .undo-btn { display: none; }
 /* Contrarreloj: tablero y figura ocultos hasta «Empezar» y durante la pausa (el cronómetro se
    detiene). En la figura evolutiva (sin tiempo) se ven desde el principio. */
 .app[data-daily-mode="timed"][data-daily="ready"] .board,

@@ -10,18 +10,18 @@
 // 3.000 Fragmentos y los 100 niveles desbloqueados; se compra, equipa y guarda de verdad, sin
 // tocar el progreso ni el saldo reales (ver seedShopTest en ui/storage.js).
 // En la versión de entrega (<html data-release="true">) ninguno de estos parámetros se activa.
-import { LEVELS } from './core/levels.js?v=161a210';
-import { DEMO_LEVELS } from './core/demo-levels.js?v=161a210';
-import { devAbilities } from './core/abilities.js?v=161a210';
-import { App, testLevelFromQuery } from './ui/app.js?v=161a210';
-import { AudioEngine } from './audio/engine.js?v=161a210';
-import { SimulatedRewardedAds } from './ui/ads-sim.js?v=161a210';
-import { keepBuildFresh } from './ui/freshness.js?v=161a210';
+import { LEVELS } from './core/levels.js?v=539a60a';
+import { DEMO_LEVELS } from './core/demo-levels.js?v=539a60a';
+import { devAbilities } from './core/abilities.js?v=539a60a';
+import { App, testLevelFromQuery } from './ui/app.js?v=539a60a';
+import { AudioEngine } from './audio/engine.js?v=539a60a';
+import { SimulatedRewardedAds } from './ui/ads-sim.js?v=539a60a';
+import { keepBuildFresh } from './ui/freshness.js?v=539a60a';
 import {
   browserStorage, createAbilityStore, createCosmeticsStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage,
   readSavedRewards, RELEASE, seedShopTest, SHOP_TEST,
-} from './ui/storage.js?v=161a210';
-import { AD_REWARD } from './core/fragments.js?v=161a210';
+} from './ui/storage.js?v=539a60a';
+import { AD_REWARD } from './core/fragments.js?v=539a60a';
 
 const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 // Versión de entrega: los parámetros de desarrollo se ignoran (como si la dirección no los tuviera).
@@ -71,7 +71,7 @@ window.shapeLogic = new App(document.getElementById('app'), {
   // probar durante la sesión, pero no se guardan.
   cosmetics: createCosmeticsStore({ storage, owns: (key) => fragments.owns(key), readOnly: testMode }),
   savedRewards: () => readSavedRewards(storage, LEVELS),
-  // Demostración: anuncios recompensados SIMULADOS (reiniciar, deshacer y recargar habilidades).
+  // Demostración: anuncios recompensados SIMULADOS (oportunidades, habilidades y Fragmentos).
   // Para la integración real de Monou basta con sustituir este objeto (mismo contrato que ui/ads.js).
   ads: new SimulatedRewardedAds({ container: document.getElementById('app') }),
   startScreen: dailyTest ? 'daily' : testMode ? 'game' : 'menu',

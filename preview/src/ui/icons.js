@@ -55,6 +55,11 @@ export const FRAGMENT_ICON = '<svg class="fragment-icon" viewBox="0 0 24 24" ari
   + '<path class="fr-core" d="M8.6 9 12 21.5 15.4 9z"/><path class="fr-table" d="M7 3.5 8.6 9h6.8L17 3.5z"/>'
   + '<path class="fr-edge" d="M7 3.5h10l4.5 5.5L12 21.5 2.5 9zM2.5 9h19"/></svg>';
 
+/** Oportunidad (R6.1): cristal tallado; iluminado (`.is-on`) si está disponible, apagado si se ha perdido. */
+export const CHANCE_ICON = '<svg class="chance-icon" viewBox="0 0 16 24" aria-hidden="true" focusable="false">'
+  + '<path class="ch-body" d="M8 1.5 14.5 8v8L8 22.5 1.5 16V8z"/><path class="ch-facet" d="M8 1.5 5 9l3 13.5L11 9z"/>'
+  + '<path class="ch-edge" d="M8 1.5 14.5 8v8L8 22.5 1.5 16V8zM1.5 8 5 9h6l3.5-1"/></svg>';
+
 /** Fila de 3 estrellas con las `earned` primeras encendidas (HTML, decorativo: aria-hidden). */
 export const starsRow = (earned, className = 'stars') =>
   `<span class="${className}" data-stars="${earned}" aria-hidden="true">${[1, 2, 3].map((i) => `<span class="star${i <= earned ? ' is-on' : ''}">${STAR_ICON}</span>`).join('')}</span>`;

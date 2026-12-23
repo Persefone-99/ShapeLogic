@@ -1,37 +1,38 @@
 // Controlador de la interfaz: pantallas (menú, niveles, partida, ajustes y final), progreso,
 // idioma y conexión de la lógica (Game) con el dibujo y los controles.
-import { Game, STATUS } from '../core/game.js?v=161a210';
+import { Game, MAX_CHANCES, STATUS } from '../core/game.js?v=539a60a';
 import {
   continueLevel, emptyProgress, isCampaignComplete, isUnlocked, levelState, recordCompletion,
-} from '../core/progress.js?v=161a210';
-import { attachPointerInput, cellFromPoint } from './input.js?v=161a210';
-import { fitGrid } from './layout.js?v=161a210';
-import { BoardView, buildShape, colorFor, fallSchedule, renderTarget, wait } from './renderer.js?v=161a210';
-import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=161a210';
-import { levelStars, maxStars, starsForUndos } from '../core/stars.js?v=161a210';
-import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=161a210';
-import { DAILY_LEVELS } from '../core/daily-levels.js?v=161a210';
-import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=161a210';
+} from '../core/progress.js?v=539a60a';
+import { attachPointerInput, cellFromPoint } from './input.js?v=539a60a';
+import { fitGrid } from './layout.js?v=539a60a';
+import { BoardView, buildShape, colorFor, fallSchedule, renderTarget, wait } from './renderer.js?v=539a60a';
+import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=539a60a';
+import { levelStars, maxStars, starsForErrors } from '../core/stars.js?v=539a60a';
+import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=539a60a';
+import { DAILY_LEVELS } from '../core/daily-levels.js?v=539a60a';
+import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=539a60a';
 import {
   createAbilityStore, createCosmeticsStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage, TIP_IDS,
-} from './storage.js?v=161a210';
-import { SilentAudio } from '../audio/engine.js?v=161a210';
-import { levelMechanics } from '../core/level.js?v=161a210';
-import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=161a210';
+} from './storage.js?v=539a60a';
+import { SilentAudio } from '../audio/engine.js?v=539a60a';
+import { levelMechanics } from '../core/level.js?v=539a60a';
+import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=539a60a';
 import {
   ABILITY_IDS, abilitiesUsableOn, addCharges, consumeCharge, devAbilities, grantInitialCharges, markIntroSeen, UNLOCK_LEVEL,
-} from '../core/abilities.js?v=161a210';
-import { abilityHint } from '../core/hints.js?v=161a210';
-import { ABILITY_ICONS, ANCHOR_ICON, colorMarkIcon, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=161a210';
-import { NoRewardedAds } from './ads.js?v=161a210';
-import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=161a210';
-import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=161a210';
+} from '../core/abilities.js?v=539a60a';
+import { abilityHint } from '../core/hints.js?v=539a60a';
+import { ABILITY_ICONS, ANCHOR_ICON, CHANCE_ICON, colorMarkIcon, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=539a60a';
+import { NoRewardedAds } from './ads.js?v=539a60a';
+import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=539a60a';
+import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=539a60a';
 
 // removeMs: desaparición de la pieza; fallCellMs: caída de una casilla (la duración crece con
 // la distancia elevada a FALL_EXPONENT: caída acelerada). Una caída de 8 casillas dura unos 310 ms.
 // R5.5: la caída empieza cuando la pieza eliminada ya se está desvaneciendo (fallDelayMs), sin
 // esperar al final de su animación, y las caídas son algo más cortas (fallCellMs y FALL_EXPONENT).
-const TIMING = { removeMs: 200, fallDelayMs: 120, fallCellMs: 120 };
+// rewindMs: regreso al estado anterior tras un movimiento incorrecto (R6.1).
+const TIMING = { removeMs: 200, fallDelayMs: 120, fallCellMs: 120, rewindMs: 200 };
 // Duración del rótulo de entrada del nivel (número y nombre).
 const BANNER_MS = 1700;
 
@@ -98,7 +99,7 @@ const TEMPLATE = `
       <button class="btn pause-btn" type="button" data-i18n-aria="game.pause" data-i18n-title="game.pauseTitle">II</button>
       <div class="level-info"><span class="level-num"></span></div>
       <div class="daily-clock" role="timer" hidden><span class="daily-time">0:00</span>${starsRow(3, 'stars daily-goal')}</div>
-      <button class="btn undo-btn" type="button" data-i18n-aria="game.undoLabel" data-i18n-title="game.undoLabel" disabled>↶<span class="ad-mark" aria-hidden="true"></span></button>
+      <div class="chances" role="img">${`<span class="chance">${CHANCE_ICON}</span>`.repeat(MAX_CHANCES)}</div>
       <button class="btn restart" type="button" data-i18n="game.restart" data-i18n-aria="game.restartLabel" data-i18n-title="game.restartLabel"></button>
     </header>
     <p class="notice test-notice" hidden></p>
@@ -127,7 +128,7 @@ const TEMPLATE = `
           <p class="overlay-text"></p>
           <p class="overlay-reward" hidden></p>
           <button class="btn btn-primary overlay-btn" type="button" hidden></button>
-          <button class="btn overlay-undo-btn" type="button" hidden></button>
+          <button class="btn overlay-alt-btn" type="button" hidden></button>
         </div>
       </div>
       <div class="level-banner" aria-hidden="true" hidden>
@@ -292,7 +293,7 @@ export class App {
     if (!testMode) this.#migrateSavedGames();
     this.audio = audio ?? new SilentAudio();
     this.settings = settings ?? createSettingsStore({ storage: memoryStorage() });
-    this.timing = animate ? TIMING : { removeMs: 0, fallDelayMs: 0, fallCellMs: 0 };
+    this.timing = animate ? TIMING : { removeMs: 0, fallDelayMs: 0, fallCellMs: 0, rewindMs: 0 };
     this.autoAdvanceMs = autoAdvanceMs;
     this.token = 0;
     this.timer = null;
@@ -354,7 +355,7 @@ export class App {
       dailyStartBtn: $('.daily-start-btn'), dailyRules: $('.daily-intro .overlay-text'), dailyTitle: $('.daily-intro .overlay-title'),
       evoRow: $('.evo-row'), evoFigs: [...root.querySelectorAll('.evo-fig')], targetLabel: $('.target-area .label'),
       pauseBtn: $('.pause-btn'), levelInfo: $('.level-info'), levelNum: $('.level-num'), levelName: $('.level-name'),
-      banner: $('.level-banner'), bannerNum: $('.level-banner-num'), restart: $('.restart'), undo: $('.undo-btn'), overlayUndo: $('.overlay-undo-btn'),
+      banner: $('.level-banner'), bannerNum: $('.level-banner-num'), restart: $('.restart'), chances: $('.chances'), overlayAlt: $('.overlay-alt-btn'),
       testNotice: $('.test-notice'),
       target: $('.target'), targetFit: $('.target-fit'), board: $('.board'), boardFit: $('.board-fit'),
       overlay: $('.result-overlay'), overlayTitle: $('.result-overlay .overlay-title'),
@@ -393,9 +394,8 @@ export class App {
       if (btn && !btn.disabled) this.startLevel(Number(btn.dataset.level) - 1);
     });
     on(this.els.restart, () => this.requestRestart());
-    on(this.els.undo, () => this.requestUndo());
-    // Botón secundario del mensaje: deshacer (campaña) o volver al menú (reto diario).
-    on(this.els.overlayUndo, () => (this.overlaySecondary ? this.overlaySecondary() : this.requestUndo()));
+    // Botón secundario del mensaje: continuar con un anuncio (campaña) o volver al menú (reto diario).
+    on(this.els.overlayAlt, () => this.overlaySecondary?.());
     on(this.els.overlayBtn, () => this.overlayAction?.());
     on(this.els.pauseBtn, () => this.pause());
     on(this.els.resumeBtn, () => this.resume());
@@ -529,6 +529,7 @@ export class App {
     if (this.level) this.#renderLevelInfo();
     if (this.overlayKeys) this.#renderOverlay();
     if (this.level) this.#renderAbilities();
+    if (this.level) this.#renderChances();
     if (this.daily) this.#renderDailyIntro();
     if (this.daily) this.#renderEvolution();
     if (this.messageKeys) this.#renderMessage();
@@ -841,7 +842,7 @@ export class App {
     this.els.abilities.hidden = !available;
     this.root.dataset.abilities = String(available);
     if (!available) return;
-    const playing = this.game?.status === STATUS.PLAYING;
+    const playing = this.#canPlay();
     for (const btn of this.els.abilityBtns) {
       const id = btn.dataset.ability;
       const count = this.abilities.charges[id];
@@ -864,7 +865,7 @@ export class App {
    */
   async useAbility(id) {
     if (!ABILITY_IDS.includes(id) || !this.#abilitiesAvailable()) return false;
-    if (this.screen !== 'game' || this.paused || this.busy || this.game.status !== STATUS.PLAYING) {
+    if (this.screen !== 'game' || this.paused || this.busy || !this.#canPlay()) {
       this.audio.play('click');
       return false;
     }
@@ -987,7 +988,7 @@ export class App {
 
   /** Explicación breve de las habilidades, una sola vez, al llegar al primer nivel en que se usan. */
   #maybeShowIntro() {
-    const show = this.#abilitiesAvailable() && !this.abilities.introSeen && this.game.status === STATUS.PLAYING;
+    const show = this.#abilitiesAvailable() && !this.abilities.introSeen && this.#canPlay();
     this.els.intro.hidden = !show;
   }
 
@@ -1004,7 +1005,7 @@ export class App {
    */
   #maybeShowTip() {
     this.tipShown = null;
-    const next = this.game.status === STATUS.PLAYING && this.els.intro.hidden && !this.daily
+    const next = this.#canPlay() && this.els.intro.hidden && !this.daily
       ? levelMechanics(this.level).find((id) => !this.tips.has(id)) : undefined;
     this.els.tip.hidden = !next;
     if (!next) return;
@@ -1064,6 +1065,7 @@ export class App {
     this.layout();
     // Una partida recuperada en derrota vuelve a mostrar su mensaje (sin repetir el sonido).
     if (this.game.status === STATUS.LOST) this.onLose({ silent: true });
+    else if (this.game.exhausted) this.#onExhausted({ silent: true });
   }
 
   /** Encabezado: solo «Nivel N/100». El nombre aparece en el rótulo de entrada y en la etiqueta accesible. */
@@ -1089,7 +1091,7 @@ export class App {
   /** Rótulo de entrada del nivel (número y nombre) durante un instante; no bloquea el tablero. */
   #showBanner() {
     clearTimeout(this.bannerTimer);
-    const show = this.game.status === STATUS.PLAYING && this.els.intro.hidden && this.els.tip.hidden;
+    const show = this.#canPlay() && this.els.intro.hidden && this.els.tip.hidden;
     this.els.banner.hidden = !show;
     if (!show) return;
     this.els.banner.classList.remove('is-in');
@@ -1175,31 +1177,84 @@ export class App {
   setBusy(busy) {
     this.busy = busy;
     this.root.dataset.busy = String(busy);
-    this.#renderUndo();
   }
 
+  /** `data-status`: el estado de la partida, o 'out' si se han agotado las oportunidades (R6.1). */
   setStatus(status) {
-    this.root.dataset.status = status;
+    this.root.dataset.status = status === STATUS.PLAYING && this.game.exhausted ? 'out' : status;
     this.#renderAbilities();
-    this.#renderUndo();
+    this.#renderChances();
   }
 
-  // ---------- Reiniciar (gratuito) y deshacer (con anuncio recompensado) — D-28 ----------
+  // ---------- Oportunidades (R6.1, D-58) y reinicio gratuito (D-28) ----------
 
-  #canUndo() {
-    return this.screen === 'game' && !this.daily && !this.busy && Boolean(this.game?.history.length) && this.game.status !== STATUS.WON;
+  /** ¿Admite movimientos la partida? (en juego y con oportunidades) */
+  #canPlay() {
+    return this.game?.status === STATUS.PLAYING && !this.game.exhausted;
   }
 
-  #renderUndo() {
-    if (this.els?.undo) this.els.undo.disabled = !this.#canUndo();
+  /** Cristales del encabezado: encendidos los disponibles. `lost`: señal breve en el que se apaga. */
+  #renderChances(lost = false) {
+    if (!this.els || !this.game) return;
+    const n = this.game.chances;
+    this.els.chances.dataset.chances = String(n);
+    this.els.chances.setAttribute('aria-label', this.t('chances.label', { n, total: MAX_CHANCES }));
+    [...this.els.chances.children].forEach((el, i) => {
+      el.classList.toggle('is-on', i < n);
+      // La señal dura lo que su animación; se retira al recuperar el cristal, no al redibujar.
+      el.classList.toggle('is-lost', i >= n && ((lost && i === n) || el.classList.contains('is-lost')));
+    });
+  }
+
+  /** Movimiento incorrecto: el tablero vuelve a su estado anterior con un aviso breve. */
+  async #rejectMove(result, token) {
+    const { rewindMs } = this.timing;
+    this.view.rewind(this.game.pieces, result.falls, rewindMs);
+    this.#renderProtection();
+    this.#renderChances(true);
+    const n = this.game.chances;
+    if (n > 0) this.#showMessage(n === 1 ? 'mistake.one' : 'mistake.many', { n }, 'warn');
+    await wait(rewindMs);
+    if (token !== this.token) return;
+    this.view.setMoving();
+    this.setBusy(false);
+    if (n > 0) return;
+    this.setStatus(this.game.status);
+    this.#onExhausted();
+  }
+
+  /** Sin oportunidades: reintentar gratis o recuperar una con un anuncio, con el mismo tablero. */
+  #onExhausted({ silent = false } = {}) {
+    if (!silent) this.audio.play('lose', { game: true });
+    this.showOverlay({ title: 'out.title', text: 'out.text', button: 'out.retry', alt: 'out.continue' },
+      () => this.requestRestart(), () => this.requestContinue());
+  }
+
+  /**
+   * Continuar (R6.1): un anuncio completado devuelve una sola oportunidad. El tablero y los
+   * errores acumulados (las estrellas) no cambian; cancelarlo no concede nada.
+   * @returns {Promise<boolean>}
+   */
+  async requestContinue() {
+    if (this.screen !== 'game' || this.daily || this.adPending || !this.game.exhausted) return false;
+    if (!(await this.#rewarded('chance')) || !this.game.grantChance()) return false;
+    this.#persist(this.game.status);
+    this.hideOverlay();
+    this.setStatus(this.game.status);
+    this.#showMessage('out.back');
+    return true;
   }
 
   /**
    * Muestra un anuncio recompensado y devuelve true solo si se completó y el jugador sigue en
-   * la misma partida. Sin servicio de anuncios (pruebas y desarrollo) no hay anuncio: true.
+   * la misma partida. Sin servicio de anuncios no hay recompensa.
    */
   async #rewarded(placement) {
-    if (!this.ads.available) return !this.adPending;
+    if (this.adPending) return false;
+    if (!this.ads.available) {
+      this.#showMessage('ad.unavailable', {}, 'warn');
+      return false;
+    }
     const level = this.level;
     this.adPending = true;
     let ok = false;
@@ -1215,28 +1270,13 @@ export class App {
     return true;
   }
 
-  /** Deshacer el último movimiento (también tras una derrota) con un anuncio. */
-  requestUndo() {
-    if (!this.#canUndo() || this.adPending) return false;
-    if (!this.ads.available) return this.undo();
-    return this.#rewarded('undo').then((ok) => ok && this.undo());
-  }
-
-  /** Restaura el estado anterior al último movimiento y lo guarda. */
-  undo() {
-    if (!this.#canUndo() || !this.game.undo()) return false;
-    this.#persist(this.game.status);
-    this.#reset();
-    return true;
-  }
-
   pieceAtPoint({ clientX, clientY }) {
     const cell = cellFromPoint(this.els.board.getBoundingClientRect(), this.level.width, this.level.height, clientX, clientY);
     return cell ? this.game.pieceAt(cell.x, cell.y) : null;
   }
 
   handleHover(point) {
-    if (this.busy || this.paused || this.game.status !== STATUS.PLAYING) return this.view.setHover(null);
+    if (this.busy || this.paused || !this.#canPlay()) return this.view.setHover(null);
     const id = point ? this.pieceAtPoint(point) : null;
     const fixed = Boolean(id) && this.game.isFixed(id);
     this.view.setHover(fixed ? null : id);
@@ -1251,7 +1291,7 @@ export class App {
    */
   handlePress(point) {
     if (point?.pointerType === 'mouse') return; // el ratón ya tiene su realce al pasar
-    if (!point || this.busy || this.paused || this.screen !== 'game' || this.game?.status !== STATUS.PLAYING) return this.view?.setPressed(null);
+    if (!point || this.busy || this.paused || this.screen !== 'game' || !this.#canPlay()) return this.view?.setPressed(null);
     if (this.daily && !this.daily.started) return;
     const id = this.pieceAtPoint(point);
     this.view.setPressed(id && !this.game.isLocked(id) ? id : null);
@@ -1259,10 +1299,12 @@ export class App {
 
   async handleTap(point) {
     // Durante la caída o la pausa se ignoran los toques.
-    if (this.busy || this.paused || this.screen !== 'game' || this.game.status !== STATUS.PLAYING) return;
+    if (this.busy || this.paused || this.screen !== 'game' || !this.#canPlay()) return;
     if (this.daily && !this.daily.started) return; // el tablero está oculto hasta «Empezar»
     const id = this.pieceAtPoint(point);
     if (!id) return;
+    // El rótulo de entrada se retira con la primera interacción: nunca tapa un movimiento ni un aviso.
+    this.#hideBanner();
     // Pieza fija (R2): no se elimina; late el ancla y un mensaje breve lo explica.
     if (this.game.isFixed(id)) {
       this.view.pulseAnchor(id);
@@ -1289,14 +1331,17 @@ export class App {
     this.view.setHover(null);
     // Las indicaciones de las habilidades desaparecen al hacer un movimiento.
     this.#clearHint();
-    const result = this.game.remove(id);
+    // Campaña (R6.1): un movimiento que hace imposible la figura se restaura y cuesta una
+    // oportunidad. Los retos diarios conservan su derrota.
+    const step = this.game.moves;
+    const result = this.daily ? this.game.remove(id) : this.game.attempt(id);
     clearTimeout(this.movingTimer);
-    // El estado lógico ya es estable: se guarda antes de la animación (sobrevive a salir,
-    // recargar o cerrar mientras las piezas caen).
+    // El estado lógico ya es estable (y el error, si lo hay, contado): se guarda antes de la
+    // animación (sobrevive a salir, recargar o cerrar mientras las piezas caen).
     this.#persist(result.status, result);
     // Una pareja vinculada desaparece a la vez (un solo sonido) y después actúa la gravedad.
     const size = result.group.reduce((n, g) => n + (this.level.pieces.find((p) => p.id === g)?.cells.length ?? 0), 0);
-    this.audio.play('remove', { game: true, step: this.game.moves - 1, size });
+    this.audio.play('remove', { game: true, step, size });
     await prepare;
     if (token !== this.token) return;
     this.view.setMoving([...result.group, ...Object.keys(result.falls).filter((p) => result.falls[p] > 0)]);
@@ -1309,8 +1354,9 @@ export class App {
     for (const { at, count } of fallSchedule(result.falls, fallCellMs)) {
       this.audio.play('land', { game: true, delay: (lead + at) / 1000, weight: count });
     }
-    await Promise.all([removal, this.view.animateFalls(this.game.pieces, result.falls, fallCellMs, lead)]);
+    await Promise.all([removal, this.view.animateFalls(result.pieces ?? this.game.pieces, result.falls, fallCellMs, lead)]);
     if (token !== this.token) return;
+    if (result.mistake) return this.#rejectMove(result, token);
     // Las piezas movidas vuelven a la normalidad tras el destello de aterrizaje (280 ms), no en
     // el mismo fotograma en que termina la caída y se redibuja el tablero.
     clearTimeout(this.movingTimer);
@@ -1327,7 +1373,8 @@ export class App {
 
   /**
    * Guarda el resultado de un movimiento. Al ganar: progreso (fuera del modo prueba) y se
-   * cierra la partida guardada; si no, se guarda la partida incompleta (también en derrota).
+   * cierra la partida guardada; si no, se guarda la partida incompleta, con sus errores y
+   * oportunidades.
    */
   #persist(status, result = null) {
     // Figura evolutiva: cada figura formada se registra al momento (salir a mitad no la pierde).
@@ -1343,11 +1390,10 @@ export class App {
       return;
     }
     if (status === STATUS.WON) {
-      // Estrellas del intento (R3.1): según las veces que se ha deshecho. Se guarda el mejor
-      // resultado; el anterior cuenta con el mínimo de 1 de los niveles ya superados.
+      // Estrellas del intento (R6.1): según los errores acumulados. Se guarda el mejor resultado; el anterior cuenta con el mínimo de 1 de los niveles ya superados.
       const n = this.index + 1;
       const before = this.#levelStars(n);
-      const earned = starsForUndos(this.game.undos);
+      const earned = starsForErrors(this.game.errors);
       this.stars.record(this.level.id, earned);
       this.lastStars = { earned, before };
       if (!this.testMode) {
@@ -1396,18 +1442,19 @@ export class App {
     if (!silent) this.audio.play('lose', { game: true });
     // Figura evolutiva: las figuras formadas cuentan; reintentar (gratis) o volver al menú.
     if (this.daily?.mode === 'evolution') return this.#onEvolutionEnd(false);
-    // Reto diario: reintentar (gratis) o volver al menú; sin deshacer.
+    // Reto diario: reintentar (gratis) o volver al menú.
     if (this.daily) {
-      this.showOverlay({ title: 'lose.title', text: 'lose.text', button: 'lose.retry', undo: 'daily.menu' }, () => this.requestRestart(), () => this.openMenu());
+      this.showOverlay({ title: 'lose.title', text: 'lose.text', button: 'lose.retry', alt: 'daily.menu' }, () => this.requestRestart(), () => this.openMenu());
       return;
     }
-    // Reintentar (gratuito) es la acción principal; deshacer con anuncio, la secundaria.
-    this.showOverlay({ title: 'lose.title', text: 'lose.text', button: 'lose.retry', undo: 'lose.undo' }, () => this.requestRestart());
+    // Campaña: solo con una partida guardada en derrota antes de R6.1 (ahora el tablero nunca queda
+    // sin solución). Se ofrece un reinicio gratuito.
+    this.showOverlay({ title: 'lose.title', text: 'lose.oldText', button: 'out.retry' }, () => this.requestRestart());
   }
 
   /** Muestra el mensaje del tablero. Se guardan las claves de texto para traducirlo al cambiar de idioma. */
-  showOverlay({ title, text = '', button = '', undo = '', stars = 0, note = '', best = 0, showStars = false, params = {}, reward = 0 }, action = null, secondary = null) {
-    this.overlayKeys = { title, text, button, undo, stars, note, best, showStars, params, reward };
+  showOverlay({ title, text = '', button = '', alt = '', stars = 0, note = '', best = 0, showStars = false, params = {}, reward = 0 }, action = null, secondary = null) {
+    this.overlayKeys = { title, text, button, alt, stars, note, best, showStars, params, reward };
     this.overlayAction = action;
     this.overlaySecondary = secondary;
     // Las estrellas se dibujan al mostrar el mensaje (su entrada escalonada solo se ve entonces).
@@ -1418,7 +1465,7 @@ export class App {
   }
 
   #renderOverlay() {
-    const { title, text, button, undo, stars, note, best, showStars, params, reward } = this.overlayKeys;
+    const { title, text, button, alt, stars, note, best, showStars, params, reward } = this.overlayKeys;
     // Tiempos (claves …Ms) con el formato del idioma: «0:24,3» o «0:24.3».
     const p = { n: best };
     for (const [k, v] of Object.entries(params)) p[k.endsWith('Ms') ? k.slice(0, -2) : k] = k.endsWith('Ms') ? this.#time(v, true) : v;
@@ -1432,8 +1479,8 @@ export class App {
     this.els.overlayReward.innerHTML = reward ? FRAGMENT_ICON : '';
     if (reward) this.els.overlayReward.append(this.t('daily.reward', { n: reward }));
     this.els.overlayReward.hidden = !reward;
-    this.els.overlayUndo.textContent = undo ? this.t(undo) : '';
-    this.els.overlayUndo.hidden = !undo;
+    this.els.overlayAlt.textContent = alt ? this.t(alt) : '';
+    this.els.overlayAlt.hidden = !alt;
     this.els.overlayTitle.textContent = this.t(title);
     this.els.overlayText.textContent = text ? this.t(text, p) : '';
     this.els.overlayText.hidden = !text;
@@ -1640,7 +1687,7 @@ export class App {
     const note = !stars ? 'daily.slow' : previous && newBestTime ? 'daily.record' : previous ? 'daily.bestToday' : '';
     this.showOverlay({
       title: 'daily.winTitle', text: 'daily.time', stars, showStars: true, note, reward,
-      params: { timeMs: ms, bestMs: entry.bestMs }, button: 'daily.retry', undo: 'daily.menu',
+      params: { timeMs: ms, bestMs: entry.bestMs }, button: 'daily.retry', alt: 'daily.menu',
     }, () => this.requestRestart(), () => this.openMenu());
   }
 
@@ -1689,7 +1736,7 @@ export class App {
     const note = before && n > before ? 'evo.record' : before > n ? 'evo.bestToday' : '';
     this.showOverlay({
       title: won ? 'evo.winTitle' : 'evo.lost', text: 'evo.formed', stars: n, showStars: true, note,
-      reward: d.attemptReward, params: { n, best: before }, button: won ? 'daily.retry' : 'lose.retry', undo: 'daily.menu',
+      reward: d.attemptReward, params: { n, best: before }, button: won ? 'daily.retry' : 'lose.retry', alt: 'daily.menu',
     }, () => this.requestRestart(), () => this.openMenu());
   }
 

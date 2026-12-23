@@ -1,12 +1,13 @@
 // Estrellas de la campaña (R3.1), sin DOM ni almacenamiento: solo datos y reglas.
 //
-// Cada intento puntúa según las veces que se ha usado Deshacer:
-// - 3 estrellas: sin deshacer;
-// - 2 estrellas: deshaciendo una vez;
-// - 1 estrella: deshaciendo dos o más veces.
-// El Escáner y la Protección no cuentan. Cancelar el anuncio de Deshacer no deshace nada, así
-// que tampoco cuenta. Reiniciar empieza un intento nuevo (contador a 0). El contador del
-// intento activo viaja con la partida guardada (savegame.js).
+// Desde R6.1 (D-59) cada intento puntúa según los errores acumulados (movimientos que hacían
+// imposible la figura), no según las oportunidades que queden:
+// - 3 estrellas: sin errores;
+// - 2 estrellas: un error;
+// - 1 estrella: dos o más errores.
+// El Escáner y la Protección no cuentan. Recuperar una oportunidad con un anuncio no borra
+// errores. Reiniciar empieza un intento nuevo (contador a 0). El contador del intento activo
+// viaja con la partida guardada (savegame.js).
 //
 // Se guarda el mejor resultado de cada nivel, por id de nivel. Los niveles superados antes de
 // esta actualización no tienen estrellas guardadas: valen 1 estrella como mínimo (recompensa
@@ -16,9 +17,9 @@
 export const STARS_VERSION = 1;
 export const MAX_STARS = 3;
 
-/** Estrellas de un intento según las veces que se ha deshecho. */
-export function starsForUndos(undos) {
-  const n = Number.isInteger(undos) && undos > 0 ? undos : 0;
+/** Estrellas de un intento completado según sus errores. */
+export function starsForErrors(errors) {
+  const n = Number.isInteger(errors) && errors > 0 ? errors : 0;
   if (n === 0) return 3;
   if (n === 1) return 2;
   return 1;

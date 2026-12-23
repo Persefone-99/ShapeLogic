@@ -1,6 +1,6 @@
 // Dibujo del tablero y de la figura objetivo con elementos DOM y CSS.
 // Cada pieza es un contenedor posicionado en porcentajes de la cuadrícula.
-import { ANCHOR_ICON, colorMarkIcon, linkIcon } from './icons.js?v=161a210';
+import { ANCHOR_ICON, colorMarkIcon, linkIcon } from './icons.js?v=539a60a';
 
 // Colores decorativos de las piezas clásicas (no tienen significado en el juego).
 const PALETTE = ['#4de8ff', '#ff5fd2', '#9dff6a', '#ffc94d', '#a98bff', '#ff7a6b', '#4dffc3', '#5b9bff'];
@@ -289,7 +289,7 @@ export class BoardView {
     this.cols = level.width;
     this.rows = level.height;
     setGridSize(this.el, this.cols, this.rows);
-    this.el.classList.remove('win');
+    this.el.classList.remove('win', 'mistake');
     this.el.replaceChildren();
     this.colors = pieceColors(level);
     this.pairs = linkPairs(level.pieces);
@@ -523,6 +523,36 @@ export class BoardView {
       el.dataset.land = el.dataset.land === 'a' ? 'b' : 'a';
     }
     return wait(startDelay + longest);
+  }
+
+  /**
+   * Movimiento incorrecto (R6.1): vuelve al tablero anterior. Las piezas que cayeron suben a su
+   * sitio (transform, como la caída) y las eliminadas reaparecen con el borde de aviso; el
+   * tablero muestra un filo rojizo que se desvanece (solo opacidad).
+   * @param {object[]} pieces tablero restaurado
+   * @param {Record<string, number>} falls filas que había caído cada pieza
+   */
+  rewind(pieces, falls, ms) {
+    const before = new Set([...this.el.querySelectorAll('.piece')].map((el) => el.dataset.pieceId));
+    this.render(pieces);
+    const back = [];
+    for (const piece of pieces) {
+      const el = this.pieceEl(piece.id);
+      if (!before.has(piece.id)) { el.classList.add('returned'); back.push(el); }
+      const distance = falls[piece.id] || 0;
+      if (!distance || !ms || typeof el.animate !== 'function') continue;
+      const ys = piece.cells.map(([, y]) => y);
+      const height = Math.max(...ys) - Math.min(...ys) + 1;
+      el.animate([{ transform: `translateY(${num((distance / height) * 100)}%)` }, { transform: 'none' }], { duration: ms, easing: 'ease-out' });
+    }
+    clearTimeout(this.mistakeTimer);
+    this.el.classList.remove('mistake');
+    void this.el.offsetWidth; // dos errores seguidos: la señal empieza de nuevo
+    this.el.classList.add('mistake');
+    this.mistakeTimer = setTimeout(() => {
+      this.el.classList.remove('mistake');
+      for (const el of back) el.classList.remove('returned');
+    }, 700);
   }
 
   celebrate() {
