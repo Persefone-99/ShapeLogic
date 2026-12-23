@@ -4,7 +4,7 @@
 // 'solution' lista los toques de la solución, en cualquier orden (una pieza vinculada se
 // lleva a su pareja: un toque por pareja). Mecánicas especiales (R2): fixed, links y colors
 // (ver level.js).
-import { parseLevel } from './level.js?v=a7ebab4';
+import { parseLevel } from './level.js?v=a279411';
 
 export const LEVEL_DEFS = [
   {
@@ -302,23 +302,23 @@ export const LEVEL_DEFS = [
     solution: ['C', 'E'],
   },
   {
-    // 6×6 · Vinculadas · clásico · 11 piezas · conservar 6 · caen 3 · señuelo 3 · soluciones 1 · R2.2 n.º 26
-    id: 'L32',
-    name: 'Corazón',
-    nameEn: 'Heart',
-    board: ['.AA.B.', '.CADBB', 'ECCDDD', 'EEFGGH', 'IFFGHH', 'IJFKKK'],
-    target: ['......', '.#..#.', '######', '######', '.####.', '..##..'],
-    solution: ['A', 'H', 'I', 'J', 'K'],
-  },
-  {
     // 6×6 · Vinculadas · parejas ×1 · 8 piezas · conservar 4 · caen 2 · señuelo 2 · soluciones 1 · nuevo · semilla 33024
-    id: 'L33',
+    id: 'L32',
     name: 'Columpio',
     nameEn: 'Swing',
     board: ['.AAAA.', '.BCCCC', '.B..D.', '.BDDD.', 'EEFFG.', 'HHFFGG'],
     target: ['......', '......', '.#..#.', '.####.', '.#..#.', '##..##'],
     links: [['C', 'H']],
     solution: ['A', 'C', 'F'],
+  },
+  {
+    // 6×6 · Vinculadas · clásico · 11 piezas · conservar 6 · caen 3 · señuelo 3 · soluciones 1 · R2.2 n.º 26
+    id: 'L33',
+    name: 'Corazón',
+    nameEn: 'Heart',
+    board: ['.AA.B.', '.CADBB', 'ECCDDD', 'EEFGGH', 'IFFGHH', 'IJFKKK'],
+    target: ['......', '.#..#.', '######', '######', '.####.', '..##..'],
+    solution: ['A', 'H', 'I', 'J', 'K'],
   },
   {
     // 6×6 · Vinculadas · clásico · 13 piezas · conservar 5 · caen 2 · señuelo 4 · soluciones 2 · R2.2 n.º 30
@@ -643,13 +643,13 @@ export const LEVEL_DEFS = [
     solution: ['A', 'E', 'F', 'G', 'K', 'L', 'M', 'Q', 'S', 'T'],
   },
   {
-    // 8×8 · Experto avanzado · clásico · 20 piezas · conservar 11 · caen 6 · señuelo 13 · soluciones 2 · R2.2 n.º 61
+    // 6×6 · Experto avanzado · clásico · 13 piezas · conservar 6 · caen 5 · señuelo 8 · soluciones 1 · laboratorio (R6.3)
     id: 'L67',
-    name: 'Escarabajo',
-    nameEn: 'Beetle',
-    board: ['.AA..BB.', '.CCDDEEE', 'FFFDGGHE', 'FIIDGHHE', 'FIJKKLLL', 'MNNKOPPL', 'MNQKOPRS', 'MQQTTPRS'],
-    target: ['........', '........', '.##..##.', '########', '#.####.#', '########', '.##..##.', '.##..##.'],
-    solution: ['C', 'H', 'I', 'K', 'L', 'M', 'O', 'S', 'T'],
+    name: 'Herradura',
+    nameEn: 'Horseshoe',
+    board: ['.AAAB.', 'CCDEBB', 'CDDEFG', 'HHDEFG', 'IJKKGG', 'ILLKMM'],
+    target: ['......', '.####.', '##..##', '#....#', '#....#', '##..##'],
+    solution: ['D', 'E', 'F', 'H', 'K', 'L', 'M'],
   },
   {
     // 8×8 · Experto avanzado · colores ×3 · 20 piezas · conservar 12 · caen 4 · señuelo 8 · soluciones 1 · R2.2 n.º 62
@@ -662,13 +662,15 @@ export const LEVEL_DEFS = [
     solution: ['B', 'C', 'H', 'I', 'J', 'L', 'O', 'R'],
   },
   {
-    // 8×8 · Experto avanzado · clásico · 20 piezas · conservar 10 · caen 6 · señuelo 11 · soluciones 1 · R2.2 n.º 63
+    // 7×7 · Experto avanzado · fijas ×2 + colores ×4 · 20 piezas · conservar 11 · caen 3 · señuelo 4 · soluciones 1 · laboratorio (R6.3)
     id: 'L69',
-    name: 'Torre',
-    nameEn: 'Tower',
-    board: ['..AAABC.', 'DDAEEBC.', 'DFGGHHHI', '.FJGHKKI', '.FJGLKKM', '.NJLLOPM', '.NQRRSTM', 'QQQRRSTT'],
-    target: ['........', '........', '..####..', '..#..#..', '.######.', '.#.##.#.', '.######.', '########'],
-    solution: ['C', 'D', 'E', 'I', 'J', 'K', 'M', 'N', 'O', 'R'],
+    name: 'Carrusel',
+    nameEn: 'Carousel',
+    board: ['.A.BCC.', '.ADDDCE', 'AAFFG.E', 'HHHIIII', 'JKLMNOP', 'JKLMQOP', 'RRSSQTT'],
+    target: ['.......', '...m...', '..mmm..', 'vvvvvvv', '.c.a.c.', '.c.a.c.', 'ccaaacc'],
+    fixed: ['H', 'I'],
+    colors: { A: 'a', B: 'm', C: 'a', D: 'm', E: 'c', F: 'm', G: 'c', H: 'v', I: 'v', J: 'v', K: 'c', L: 'm', M: 'a', N: 'a', O: 'c', P: 'v', Q: 'a', R: 'c', S: 'a', T: 'c' },
+    solution: ['A', 'C', 'E', 'F', 'G', 'J', 'L', 'P', 'Q'],
   },
   {
     // 8×8 · Experto avanzado · parejas ×2 · 22 piezas · conservar 9 · caen 5 · señuelo 9 · soluciones 1 · R2.2 n.º 66
@@ -681,33 +683,33 @@ export const LEVEL_DEFS = [
     solution: ['A', 'B', 'F', 'G', 'I', 'K', 'L', 'O', 'R', 'T', 'U'],
   },
   {
-    // 8×8 · Experto avanzado · clásico · 20 piezas · conservar 8 · caen 6 · señuelo 10 · soluciones 1 · R2.2 n.º 65
+    // 6×6 · Experto avanzado · clásico · 13 piezas · conservar 7 · caen 5 · señuelo 6 · soluciones 1 · laboratorio (R6.3)
     id: 'L71',
-    name: 'Lámpara',
-    nameEn: 'Lamp',
-    board: ['AA..BBB.', 'ACCCDDB.', 'AEFFGGGH', '.EEEIIJH', '.KKLLJJH', '.MKLNNOH', '.MPQRRST', '.PPPRRST'],
-    target: ['........', '........', '.######.', '.#....#.', '.######.', '...##...', '..####..', '.######.'],
-    solution: ['A', 'D', 'F', 'H', 'I', 'J', 'K', 'M', 'N', 'Q', 'S', 'T'],
+    name: 'Cangrejo',
+    nameEn: 'Crab',
+    board: ['A.BBBC', 'AA.BDD', 'EFFFDG', 'EHIIGG', 'JJIIKK', 'JLLMMK'],
+    target: ['......', '#....#', '##..##', '.####.', '######', '#.##.#'],
+    solution: ['B', 'E', 'G', 'H', 'L', 'M'],
   },
   {
-    // 8×8 · Experto avanzado · fijas ×3 + colores ×4 · 22 piezas · conservar 14 · caen 6 · señuelo 9 · soluciones 1 · R2.2 n.º 68
+    // 7×7 · Experto avanzado · colores ×4 · 17 piezas · conservar 11 · caen 6 · señuelo 9 · soluciones 1 · laboratorio (R6.3)
     id: 'L72',
-    name: 'Pasarela',
-    nameEn: 'Walkway',
-    board: ['.AABBCD.', '.AAEECC.', '.FFFFGG.', 'HHHHIIIJ', 'KLMNNNOP', 'KLMQQROP', 'KSMQQRTU', 'SSVVVTTT'],
-    target: ['........', '.mm..cc.', '.mmaacc.', 'vvvvvvvv', '.c....m.', '.cc..mm.', '.ccaamm.', 'cccaammm'],
-    fixed: ['H', 'I', 'J'],
-    colors: { A: 'm', B: 'a', C: 'c', D: 'c', E: 'c', F: 'a', G: 'c', H: 'v', I: 'v', J: 'v', K: 'c', L: 'c', M: 'c', N: 'v', O: 'm', P: 'c', Q: 'a', R: 'm', S: 'c', T: 'm', U: 'c', V: 'v' },
-    solution: ['E', 'F', 'G', 'K', 'N', 'P', 'U', 'V'],
+    name: 'Pavo real',
+    nameEn: 'Peacock',
+    board: ['..AB..C', 'D.EBFGC', 'DDBBFGG', 'HHIJJGK', 'LHIIJMK', 'LNNOOMM', 'PPPOOQQ'],
+    target: ['.......', 'c.....m', 'cc.a.mm', 'ccaaamm', '.caaam.', '.vvvvv.', 'vvvvvvv'],
+    colors: { A: 'a', B: 'a', C: 'm', D: 'c', E: 'm', F: 'a', G: 'm', H: 'c', I: 'a', J: 'a', K: 'm', L: 'v', M: 'v', N: 'v', O: 'v', P: 'v', Q: 'v' },
+    solution: ['E', 'I', 'J', 'K', 'L', 'Q'],
   },
   {
-    // 8×8 · Experto avanzado · clásico · 21 piezas · conservar 12 · caen 6 · señuelo 10 · soluciones 1 · R2.2 n.º 67
+    // 7×7 · Experto avanzado · fijas ×2 · 17 piezas · conservar 9 · caen 5 · señuelo 10 · soluciones 1 · laboratorio (R6.3)
     id: 'L73',
-    name: 'Ciudadela',
-    nameEn: 'Citadel',
-    board: ['A.B.CDDD', 'AEEECCDF', 'GGGECH.F', 'IIGJKKKL', 'MMJJKNOL', 'PMQRRNOL', 'PMQRRNSL', 'PPPTTSSU'],
-    target: ['........', '........', '#.#..#.#', '########', '##.##.##', '##....##', '##.##.##', '########'],
-    solution: ['C', 'D', 'G', 'I', 'J', 'N', 'Q', 'T', 'U'],
+    name: 'Atalaya',
+    nameEn: 'Watchtower',
+    board: ['.ABBBB.', '.ACCCDE', '.FFCGGE', '.HHIIIE', 'JJKLMNE', 'OOPLMMM', 'OOPPQQQ'],
+    target: ['.......', '.#####.', '.#...#.', '.#####.', '...#...', '..###..', '#######'],
+    fixed: ['H', 'I'],
+    solution: ['C', 'E', 'F', 'G', 'K', 'N', 'O', 'Q'],
   },
   {
     // 8×8 · Experto avanzado · colores ×3 + parejas ×1 · 21 piezas · conservar 9 · caen 6 · señuelo 11 · soluciones 1 · R2.2 n.º 70
@@ -721,8 +723,19 @@ export const LEVEL_DEFS = [
     solution: ['A', 'C', 'D', 'G', 'H', 'J', 'K', 'L', 'N', 'P', 'T'],
   },
   {
-    // 8×8 · Experto avanzado · clásico · 20 piezas · conservar 10 · caen 6 · señuelo 14 · soluciones 1 · R2.2 n.º 69
+    // 6×6 · Experto avanzado · fijas ×1 + parejas ×1 · 14 piezas · conservar 7 · caen 4 · señuelo 5 · soluciones 1 · laboratorio (R6.3)
     id: 'L75',
+    name: 'Tobogán',
+    nameEn: 'Slide',
+    board: ['ABCDEE', 'AAFDDD', 'GGF..H', 'IIII.H', 'JKKLLM', 'JKNNLM'],
+    target: ['......', '##....', '###...', '####..', '#..###', '#...##'],
+    fixed: ['I'],
+    links: [['F', 'M']],
+    solution: ['D', 'E', 'F', 'G', 'K', 'N'],
+  },
+  {
+    // 8×8 · Maestro · clásico · 20 piezas · conservar 10 · caen 6 · señuelo 14 · soluciones 1 · R2.2 n.º 69
+    id: 'L76',
     name: 'Locomotora',
     nameEn: 'Locomotive',
     board: ['AB.CCDDD', 'AB..EDFG', 'AHIIEFFF', 'AHHIEJJJ', 'KKLLEMMM', 'KNLOPQQM', 'RNOOPPPM', 'RRSSSTTT'],
@@ -730,38 +743,18 @@ export const LEVEL_DEFS = [
     solution: ['A', 'C', 'F', 'H', 'J', 'L', 'N', 'P', 'Q', 'S'],
   },
   {
-    // 8×8 · Maestro · fijas ×2 + colores ×4 · 21 piezas · conservar 16 · caen 5 · señuelo 8 · soluciones 1 · nuevo · semilla 81022
-    id: 'L76',
-    name: 'Invernadero',
-    nameEn: 'Greenhouse',
-    board: ['.ABBCDEE', 'AACCCDEE', '.AFFFFEE', 'GGGGHHHH', 'IIJKKLMN', 'OOJPPLMQ', 'ROSTPUMQ', 'RRSTTUQQ'],
-    target: ['........', '..vvvv..', '..vvvv..', 'vvvvvvvv', 'mm.cc.aa', 'mm.cc.aa', 'mmmccaaa', 'mmmccaaa'],
-    fixed: ['G', 'H'],
-    colors: { A: 'm', B: 'v', C: 'v', D: 'v', E: 'v', F: 'a', G: 'v', H: 'v', I: 'm', J: 'm', K: 'c', L: 'a', M: 'a', N: 'a', O: 'm', P: 'c', Q: 'a', R: 'm', S: 'v', T: 'c', U: 'v' },
-    solution: ['A', 'E', 'F', 'S', 'U'],
-  },
-  {
-    // 8×8 · Maestro · colores ×3 · 21 piezas · conservar 12 · caen 7 · señuelo 9 · soluciones 1 · nuevo · semilla 87057
+    // 7×7 · Maestro · colores ×3 · 18 piezas · conservar 10 · caen 6 · señuelo 9 · soluciones 1 · laboratorio (R6.3)
     id: 'L77',
-    name: 'Cometa',
-    nameEn: 'Kite',
-    board: ['AABBBCDD', 'AEFFFF.D', 'EEGHHIII', 'JGGKKKLI', 'JMMNNNNO', 'JMPPQRSO', 'TMUPQRSO', 'TTUUQQSS'],
-    target: ['........', '..cccc..', '..cccc..', 'mmmmmmmm', 'mmmmmmmm', '..aaaa..', '..aaaa..', '..aaaa..'],
-    colors: { A: 'm', B: 'c', C: 'c', D: 'a', E: 'm', F: 'c', G: 'm', H: 'm', I: 'm', J: 'm', K: 'c', L: 'a', M: 'm', N: 'm', O: 'm', P: 'a', Q: 'a', R: 'a', S: 'a', T: 'm', U: 'a' },
-    solution: ['D', 'E', 'J', 'K', 'L', 'M', 'O', 'S', 'T'],
-  },
-  {
-    // 8×8 · Maestro · clásico · 22 piezas · conservar 11 · caen 8 · señuelo 13 · soluciones 1 · nuevo · semilla 85053
-    id: 'L78',
-    name: 'Laberinto',
-    nameEn: 'Maze',
-    board: ['AAAABBBB', 'CCCDDEEF', 'GCHHHIEF', 'JKLMNIEO', 'JKLMNPQO', 'JKLMNPQO', 'RSLMTPPO', 'RRUUTTVV'],
-    target: ['........', '########', '#......#', '#.####.#', '#.#..#.#', '#.#..#.#', '#.#..#.#', '###..###'],
-    solution: ['C', 'D', 'E', 'K', 'M', 'N', 'Q', 'S', 'T', 'U', 'V'],
+    name: 'Medusa',
+    nameEn: 'Jellyfish',
+    board: ['.ABBCD.', 'AACCCDD', 'EEEFFGH', 'IJKKKLH', 'IMNKOLH', 'IPNQOOH', 'IPNQORR'],
+    target: ['.......', '..ccc..', '.ccccc.', 'ccmmmcc', '.m.m.m.', '.a.a.a.', '.a.a.a.'],
+    colors: { A: 'c', B: 'c', C: 'c', D: 'c', E: 'c', F: 'c', G: 'm', H: 'c', I: 'a', J: 'c', K: 'm', L: 'a', M: 'm', N: 'a', O: 'a', P: 'a', Q: 'a', R: 'a' },
+    solution: ['E', 'F', 'H', 'I', 'J', 'N', 'O', 'R'],
   },
   {
     // 8×8 · Maestro · parejas ×1 · 21 piezas · conservar 12 · caen 7 · señuelo 10 · soluciones 1 · nuevo · semilla 80012
-    id: 'L79',
+    id: 'L78',
     name: 'Cremallera',
     nameEn: 'Zipper',
     board: ['..AAABCC', 'D.E.FFFG', 'HEEEIFJG', 'HKKKILJG', 'HMNKILJG', 'HONKPQRR', 'OONPPQQS', 'TTUUUUSS'],
@@ -770,25 +763,36 @@ export const LEVEL_DEFS = [
     solution: ['A', 'C', 'I', 'J', 'K', 'L', 'O', 'P'],
   },
   {
-    // 8×8 · Maestro · fijas ×4 + parejas ×1 · 25 piezas · conservar 18 · caen 6 · señuelo 7 · soluciones 1 · nuevo · semilla 86536
-    id: 'L80',
-    name: 'Esclusa',
-    nameEn: 'Lock Gate',
-    board: ['ABCCC.DE', 'AACFFFDE', 'GGHHF.II', 'JJKKLLLM', 'NOPQRSTT', 'NUPQRVTW', 'NUXRRVWW', 'UUXYYYYW'],
-    target: ['........', '##....##', '##....##', '########', '##.##.##', '##.##.##', '########', '########'],
-    fixed: ['J', 'K', 'L', 'M'],
-    links: [['G', 'X']],
-    solution: ['C', 'F', 'G', 'H', 'I', 'V'],
+    // 6×6 · Maestro · clásico · 13 piezas · conservar 7 · caen 5 · señuelo 10 · soluciones 1 · laboratorio (R6.3)
+    id: 'L79',
+    name: 'Rana',
+    nameEn: 'Frog',
+    board: ['.ABBC.', 'AABBCC', 'DEEEFF', 'GEHIJK', 'GLHIJK', 'GLHHMK'],
+    target: ['......', '.#..#.', '######', '#.##.#', '######', '##..##'],
+    solution: ['D', 'F', 'H', 'I', 'L', 'M'],
   },
   {
-    // 8×8 · Maestro · parejas ×2 · 20 piezas · conservar 12 · caen 7 · señuelo 9 · soluciones 1 · nuevo · semilla 90003
+    // 7×7 · Maestro · fijas ×3 + colores ×4 · 20 piezas · conservar 12 · caen 5 · señuelo 6 · soluciones 1 · laboratorio (R6.3)
+    id: 'L80',
+    name: 'Acuario',
+    nameEn: 'Aquarium',
+    board: ['ABB.CDE', 'AFFGDDE', 'AHHGIIE', 'JJKKKLL', 'MNOOOPQ', 'MNNORSQ', 'MTTSSSQ'],
+    target: ['.......', '.cc.mm.', '.cc.mm.', 'vvvvvvv', 'a.mmm.a', 'aa.m.aa', 'aaaaaaa'],
+    fixed: ['J', 'K', 'L'],
+    colors: { A: 'a', B: 'c', C: 'm', D: 'm', E: 'a', F: 'c', G: 'm', H: 'v', I: 'm', J: 'v', K: 'v', L: 'v', M: 'a', N: 'a', O: 'm', P: 'a', Q: 'a', R: 'a', S: 'a', T: 'a' },
+    solution: ['A', 'E', 'G', 'H', 'I', 'P', 'R', 'T'],
+  },
+  {
+    // 8×8 · Maestro · fijas ×3 + colores ×3 + parejas ×2 · 23 piezas · conservar 16 · caen 7 · señuelo 9 · soluciones 1 · nuevo · semilla 99015
     id: 'L81',
-    name: 'Telar',
-    nameEn: 'Loom',
-    board: ['AA.BBCCD', 'EE.BFCGD', 'EHHFFCGD', 'IIIJGGGK', 'LLIMMNOO', 'PLIQQNOR', 'PLSQQNOR', 'PPPTTRRR'],
-    target: ['........', '##....##', '##.##.##', '########', '##....##', '##.##.##', '##.##.##', '########'],
-    links: [['K', 'T'], ['F', 'I']],
-    solution: ['C', 'F', 'J', 'K', 'N', 'S'],
+    name: 'Relicario',
+    nameEn: 'Reliquary',
+    board: ['.ABC.DE.', '.AACCDE.', '.FFC.GG.', 'HHHHIIJJ', 'KLMMNNOO', 'KPQQRNST', 'KPUUUVST', 'KPWWVVST'],
+    target: ['........', '.mm..cc.', '.mm..cc.', 'mmmmcccc', 'cc....mm', 'cc....mm', 'ccaaaamm', 'ccaaaamm'],
+    fixed: ['H', 'I', 'J'],
+    links: [['G', 'Q'], ['F', 'V']],
+    colors: { A: 'm', B: 'm', C: 'a', D: 'c', E: 'c', F: 'm', G: 'c', H: 'm', I: 'c', J: 'c', K: 'c', L: 'c', M: 'a', N: 'a', O: 'm', P: 'c', Q: 'a', R: 'c', S: 'm', T: 'm', U: 'a', V: 'a', W: 'c' },
+    solution: ['C', 'F', 'G', 'R', 'W'],
   },
   {
     // 8×8 · Maestro · clásico · 22 piezas · conservar 11 · caen 8 · señuelo 16 · soluciones 1 · R2.2 n.º 74
@@ -800,26 +804,24 @@ export const LEVEL_DEFS = [
     solution: ['A', 'D', 'G', 'H', 'J', 'M', 'O', 'P', 'Q', 'S', 'T'],
   },
   {
-    // 8×8 · Maestro · fijas ×2 + colores ×4 · 24 piezas · conservar 19 · caen 6 · señuelo 7 · soluciones 1 · nuevo · semilla 89079
+    // 6×6 · Maestro · colores ×3 + parejas ×1 · 14 piezas · conservar 8 · caen 5 · señuelo 8 · soluciones 1 · laboratorio (R6.3)
     id: 'L83',
-    name: 'Biblioteca',
-    nameEn: 'Library',
-    board: ['AABB.CCC', 'DDEEFCGG', 'HHHIFJJJ', 'KKKKLLLL', 'MMNOPPQR', 'SMTOUPQQ', 'SSTOUVWW', 'STTVVVWX'],
-    target: ['........', 'mmcc.aaa', 'mmcc.aaa', 'vvvvvvvv', 'aaa.mmcc', 'aaa.mmcc', 'aaa.mmcc', 'aaammmcc'],
-    fixed: ['K', 'L'],
-    colors: { A: 'm', B: 'c', C: 'a', D: 'm', E: 'c', F: 'm', G: 'a', H: 'c', I: 'c', J: 'a', K: 'v', L: 'v', M: 'a', N: 'a', O: 'a', P: 'm', Q: 'c', R: 'c', S: 'a', T: 'a', U: 'm', V: 'm', W: 'c', X: 'c' },
-    solution: ['F', 'H', 'I', 'J', 'O'],
+    name: 'Clepsidra',
+    nameEn: 'Water Clock',
+    board: ['AAABBB', 'CADDBE', 'CFGGHE', 'CIGGJJ', 'CIKKLL', 'MMMMNN'],
+    target: ['......', 'cccccc', '.cmmc.', '..mm..', '.maam.', 'aaaaaa'],
+    links: [['C', 'N']],
+    colors: { A: 'c', B: 'c', C: 'c', D: 'c', E: 'c', F: 'm', G: 'm', H: 'm', I: 'm', J: 'a', K: 'a', L: 'm', M: 'a', N: 'a' },
+    solution: ['C', 'D', 'E', 'I', 'L'],
   },
   {
-    // 8×8 · Maestro · fijas ×2 + parejas ×2 · 23 piezas · conservar 14 · caen 7 · señuelo 10 · soluciones 1 · R2.2 n.º 71
+    // 7×7 · Maestro · clásico · 19 piezas · conservar 9 · caen 7 · señuelo 12 · soluciones 1 · laboratorio (R6.3)
     id: 'L84',
-    name: 'Fortaleza',
-    nameEn: 'Fortress',
-    board: ['..A..B.C', 'DEEEFFFC', 'DGHEFIIC', 'JGGKKIIC', 'JGLLLMNO', 'PQRSSTNO', 'PQRUUTOO', 'PPPVVTWW'],
-    target: ['........', '#.#..#.#', '########', '#..##..#', '#.####.#', '#.#..#.#', '#.#..#.#', '########'],
-    fixed: ['L', 'M'],
-    links: [['A', 'S'], ['G', 'W']],
-    solution: ['G', 'H', 'I', 'K', 'N', 'Q', 'U', 'V'],
+    name: 'Caracol',
+    nameEn: 'Snail',
+    board: ['AAABB..', 'ACCDEE.', 'FFGDHII', 'JKGGHLM', 'JKNOHLM', 'PQNNMMM', 'PPRRRSS'],
+    target: ['.......', '#####..', '#...##.', '#.#..##', '#.##..#', '#.#...#', '#######'],
+    solution: ['C', 'D', 'F', 'H', 'K', 'L', 'O', 'Q', 'R', 'S'],
   },
   {
     // 8×8 · Maestro · fijas ×2 · 22 piezas · conservar 13 · caen 7 · señuelo 15 · soluciones 1 · nuevo · semilla 76022
@@ -841,25 +843,25 @@ export const LEVEL_DEFS = [
     solution: ['C', 'I', 'J', 'K', 'L', 'M', 'O', 'Q', 'S', 'T'],
   },
   {
-    // 8×8 · Maestro · colores ×3 · 22 piezas · conservar 15 · caen 7 · señuelo 12 · soluciones 1 · nuevo · semilla 78055
+    // 6×6 · Maestro · colores ×4 + parejas ×1 · 14 piezas · conservar 9 · caen 7 · señuelo 8 · soluciones 1 · laboratorio (R6.3)
     id: 'L87',
-    name: 'Tapiz',
-    nameEn: 'Tapestry',
-    board: ['AABBBCCC', 'AAB...DD', 'EEFGH.DI', 'JJFGH.KK', 'JJLLLMMN', 'OOPPLQQQ', 'RRRSSSTU', 'RVVVTTTU'],
-    target: ['........', '........', 'mm....cc', 'mm....cc', 'aaaccaaa', 'aaaccaaa', 'mmmmmmmm', 'mmmmmmmm'],
-    colors: { A: 'm', B: 'a', C: 'a', D: 'c', E: 'm', F: 'a', G: 'c', H: 'c', I: 'c', J: 'a', K: 'm', L: 'c', M: 'a', N: 'a', O: 'a', P: 'a', Q: 'a', R: 'm', S: 'm', T: 'm', U: 'm', V: 'm' },
-    solution: ['B', 'C', 'E', 'K', 'L', 'O', 'P'],
+    name: 'Brújula',
+    nameEn: 'Compass',
+    board: ['AABBCC', 'DDEEFF', 'GGHHFI', 'JGKKFI', 'JGLLII', 'JJLMNN'],
+    target: ['......', '..cc..', 'mmccaa', 'mmvvaa', '.mvva.', '.mvva.'],
+    links: [['G', 'H']],
+    colors: { A: 'a', B: 'c', C: 'a', D: 'm', E: 'c', F: 'a', G: 'm', H: 'v', I: 'a', J: 'm', K: 'v', L: 'v', M: 'v', N: 'a' },
+    solution: ['A', 'I', 'J', 'K', 'N'],
   },
   {
-    // 8×8 · Maestro · colores ×3 + parejas ×1 · 20 piezas · conservar 10 · caen 7 · señuelo 13 · soluciones 1 · nuevo · semilla 83010
+    // 7×7 · Maestro · parejas ×1 · 20 piezas · conservar 7 · caen 7 · señuelo 10 · soluciones 1 · laboratorio (R6.3)
     id: 'L88',
-    name: 'Arpa',
-    nameEn: 'Harp',
-    board: ['A.B..C.D', 'E.BB.CFD', 'GGHH.CFD', 'GIJHKFFL', 'GIJJKK.L', 'MMNOPPQQ', 'MMNORRRS', 'MMNOTTTS'],
-    target: ['........', 'm.......', 'mm......', 'mmc.....', 'mmcc....', 'mmcca...', 'mmccaa..', 'mmccaaaa'],
-    links: [['E', 'R']],
-    colors: { A: 'm', B: 'c', C: 'a', D: 'c', E: 'm', F: 'm', G: 'm', H: 'c', I: 'm', J: 'c', K: 'a', L: 'c', M: 'm', N: 'm', O: 'c', P: 'a', Q: 'a', R: 'a', S: 'a', T: 'c' },
-    solution: ['C', 'D', 'E', 'F', 'L', 'N', 'O', 'S', 'T'],
+    name: 'Noria',
+    nameEn: 'Ferris Wheel',
+    board: ['ABCCCDD', 'ABEFGHI', 'ABFFHHI', 'JKKFLMI', 'JNNNMMI', 'OONPPQR', '.SSTTQR'],
+    target: ['.......', '..###..', '.#.#.#.', '.#####.', '.#.#.#.', '.#####.', '..###..'],
+    links: [['D', 'T']],
+    solution: ['A', 'D', 'E', 'G', 'I', 'J', 'K', 'L', 'O', 'Q', 'R', 'S'],
   },
   {
     // 8×8 · Maestro · colores ×4 · 22 piezas · conservar 13 · caen 7 · señuelo 12 · soluciones 1 · R2.2 n.º 73
@@ -881,92 +883,19 @@ export const LEVEL_DEFS = [
     solution: ['A', 'B', 'E', 'G', 'J', 'K', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V'],
   },
   {
-    // 8×8 · Gran maestro · clásico · 23 piezas · conservar 14 · caen 9 · señuelo 14 · soluciones 1 · nuevo · semilla 93034
+    // 7×7 · Maestro · fijas ×2 + colores ×4 · 19 piezas · conservar 12 · caen 7 · señuelo 7 · soluciones 1 · laboratorio (R6.3)
     id: 'L91',
-    name: 'Colmena',
-    nameEn: 'Hive',
-    board: ['..AABBC.', 'DDEEEBFF', 'DGGGGBFF', 'HHHIIIJJ', 'HKLMNOOO', 'KKLMMPPQ', 'RKSSTPUQ', 'VVVSTTWW'],
-    target: ['........', '..####..', '.######.', '###..###', '##....##', '###..###', '.######.', '########'],
-    solution: ['D', 'E', 'I', 'J', 'Q', 'R', 'S', 'T', 'U'],
-  },
-  {
-    // 8×8 · Gran maestro · fijas ×3 + parejas ×2 · 25 piezas · conservar 16 · caen 5 · señuelo 8 · soluciones 1 · nuevo · semilla 96243
-    id: 'L92',
-    name: 'Andamio',
-    nameEn: 'Scaffold',
-    board: ['AA.BBBCD', 'EE.FFBGG', 'HHHIIJJK', 'LLMINOPP', 'LQMMNORS', 'LQQTRRRS', 'UUVTTWSS', 'UXXXYYYY'],
-    target: ['........', '##....##', '###..###', '##.##.##', '##.##.##', '########', '##....##', '########'],
-    fixed: ['H', 'J', 'K'],
-    links: [['G', 'M'], ['E', 'N']],
-    solution: ['B', 'E', 'G', 'O', 'T', 'V', 'W'],
-  },
-  {
-    // 8×8 · Gran maestro · fijas ×3 + colores ×3 + parejas ×2 · 23 piezas · conservar 16 · caen 7 · señuelo 9 · soluciones 1 · nuevo · semilla 99015
-    id: 'L93',
-    name: 'Relicario',
-    nameEn: 'Reliquary',
-    board: ['.ABC.DE.', '.AACCDE.', '.FFC.GG.', 'HHHHIIJJ', 'KLMMNNOO', 'KPQQRNST', 'KPUUUVST', 'KPWWVVST'],
-    target: ['........', '.mm..cc.', '.mm..cc.', 'mmmmcccc', 'cc....mm', 'cc....mm', 'ccaaaamm', 'ccaaaamm'],
-    fixed: ['H', 'I', 'J'],
-    links: [['G', 'Q'], ['F', 'V']],
-    colors: { A: 'm', B: 'm', C: 'a', D: 'c', E: 'c', F: 'm', G: 'c', H: 'm', I: 'c', J: 'c', K: 'c', L: 'c', M: 'a', N: 'a', O: 'm', P: 'c', Q: 'a', R: 'c', S: 'm', T: 'm', U: 'a', V: 'a', W: 'c' },
-    solution: ['C', 'F', 'G', 'R', 'W'],
-  },
-  {
-    // 8×8 · Gran maestro · clásico · 22 piezas · conservar 12 · caen 9 · señuelo 14 · soluciones 1 · nuevo · semilla 94031
-    id: 'L94',
-    name: 'Zigurat',
-    nameEn: 'Ziggurat',
-    board: ['AA.BBCDD', 'AE.FFCGD', '.EHIFJGD', 'KKHHFJG.', 'LLMMNNN.', 'OLMPPPQR', 'OOMSPRRR', 'TTTTUUVV'],
-    target: ['........', '...##...', '..####..', '..####..', '.######.', '.##..##.', '########', '########'],
-    solution: ['A', 'D', 'I', 'L', 'N', 'O', 'Q', 'S', 'U', 'V'],
-  },
-  {
-    // 8×8 · Gran maestro · fijas ×2 + colores ×4 + parejas ×2 · 25 piezas · conservar 15 · caen 7 · señuelo 8 · soluciones 1 · R2.2 n.º 75
-    id: 'L95',
-    name: 'Prisma',
-    nameEn: 'Prism',
-    board: ['.AA..BCC', '.ADEEFGC', '.HHE.IG.', 'JJJJKKKK', 'LMNOOPQR', 'LMNSSTQR', 'LMUVVTTR', 'WWWXXTYY'],
-    target: ['........', '.cc..mm.', '.ca..am.', 'aaaavvvv', '.m....c.', '.mm..cc.', '.mmaacc.', 'mmmaaccc'],
+    name: 'Satélite',
+    nameEn: 'Satellite',
+    board: ['AA.B.CC', 'DDEEEFF', '.GHHIII', 'JJJJKKK', 'LMNOPQR', 'LMNOSQR', 'MMOOSQQ'],
+    target: ['.......', 'mm.c.mm', 'mmcccmm', 'vvvvvvv', '.a.m.a.', '.a.m.a.', 'aammmaa'],
     fixed: ['J', 'K'],
-    links: [['B', 'S'], ['O', 'Y']],
-    colors: { A: 'c', B: 'm', C: 'c', D: 'a', E: 'v', F: 'a', G: 'm', H: 'a', I: 'v', J: 'a', K: 'v', L: 'm', M: 'm', N: 'm', O: 'a', P: 'v', Q: 'c', R: 'v', S: 'a', T: 'c', U: 'm', V: 'a', W: 'm', X: 'a', Y: 'c' },
-    solution: ['C', 'E', 'H', 'I', 'L', 'P', 'R', 'U', 'V', 'X'],
+    colors: { A: 'm', B: 'c', C: 'm', D: 'm', E: 'c', F: 'm', G: 'm', H: 'c', I: 'm', J: 'v', K: 'v', L: 'm', M: 'a', N: 'v', O: 'm', P: 'm', Q: 'a', R: 'a', S: 'm' },
+    solution: ['G', 'H', 'I', 'L', 'N', 'R', 'S'],
   },
   {
-    // 8×8 · Gran maestro · colores ×3 + parejas ×2 · 24 piezas · conservar 18 · caen 8 · señuelo 12 · soluciones 1 · nuevo · semilla 98063
-    id: 'L96',
-    name: 'Caleidoscopio',
-    nameEn: 'Kaleidoscope',
-    board: ['AABBCDEF', 'GGBCCDEE', 'HHBIIIJJ', 'KKLMMMNO', 'KKLPPQNN', 'RSTTTTUU', 'RRVVVVUU', 'WWWWXXXX'],
-    target: ['........', 'cc....cc', 'ccmmmmcc', 'aammmmaa', 'aammmmaa', 'ccaaaacc', 'ccaaaacc', 'mmmmmmmm'],
-    links: [['H', 'J'], ['I', 'L']],
-    colors: { A: 'c', B: 'm', C: 'm', D: 'm', E: 'c', F: 'c', G: 'c', H: 'c', I: 'm', J: 'c', K: 'a', L: 'm', M: 'm', N: 'a', O: 'a', P: 'm', Q: 'c', R: 'c', S: 'c', T: 'a', U: 'c', V: 'a', W: 'm', X: 'm' },
-    solution: ['H', 'I', 'P', 'Q'],
-  },
-  {
-    // 8×8 · Gran maestro · clásico · 23 piezas · conservar 15 · caen 9 · señuelo 13 · soluciones 1 · nuevo · semilla 99158
-    id: 'L97',
-    name: 'Bastión',
-    nameEn: 'Bastion',
-    board: ['AA.BB.CC', 'DDEEEFFF', 'DGGHHFII', 'DGJHKKLM', 'NNNOOKLP', 'QQNOOPPP', 'RRSSTUUV', 'RRSSTWUV'],
-    target: ['........', '##.##.##', '########', '###..###', '##....##', '###..###', '########', '##.##.##'],
-    solution: ['H', 'I', 'J', 'K', 'Q', 'S', 'T', 'W'],
-  },
-  {
-    // 8×8 · Gran maestro · colores ×3 + parejas ×2 · 23 piezas · conservar 15 · caen 8 · señuelo 10 · soluciones 1 · nuevo · semilla 93013
-    id: 'L98',
-    name: 'Corriente',
-    nameEn: 'Current',
-    board: ['AA.BBC..', 'DDDBCCEE', 'FFFG.HHH', 'IFJJKHLL', 'MMNOKKLP', 'MQNNRRPP', 'QQSSSSTT', 'UUVVVWWW'],
-    target: ['........', '........', 'cc....mm', 'ccc..mmm', 'aaccmmaa', 'aaccmmaa', 'aaaaaaaa', 'mmmmmmmm'],
-    links: [['O', 'T'], ['F', 'R']],
-    colors: { A: 'c', B: 'c', C: 'a', D: 'c', E: 'm', F: 'a', G: 'c', H: 'm', I: 'a', J: 'c', K: 'm', L: 'a', M: 'a', N: 'c', O: 'c', P: 'a', Q: 'a', R: 'm', S: 'a', T: 'a', U: 'm', V: 'm', W: 'm' },
-    solution: ['B', 'C', 'F', 'I', 'J', 'O'],
-  },
-  {
-    // 8×8 · Gran maestro · colores ×3 + parejas ×1 · 24 piezas · conservar 17 · caen 8 · señuelo 13 · soluciones 1 · nuevo · semilla 92048
-    id: 'L99',
+    // 8×8 · Maestro · colores ×3 + parejas ×1 · 24 piezas · conservar 17 · caen 8 · señuelo 13 · soluciones 1 · nuevo · semilla 92048
+    id: 'L92',
     name: 'Observatorio',
     nameEn: 'Observatory',
     board: ['AAB..C..', 'DDEFGCHH', 'IIEFJKHH', 'LLFFJKMN', 'LLOOOOMN', 'PPPQQRSN', 'TPUUUVSW', 'TTXXXSSW'],
@@ -976,16 +905,86 @@ export const LEVEL_DEFS = [
     solution: ['E', 'K', 'M', 'R', 'T', 'W'],
   },
   {
-    // 8×8 · Gran maestro · fijas ×3 + colores ×4 + parejas ×2 · 26 piezas · conservar 21 · caen 9 · señuelo 11 · soluciones 1 · nuevo · semilla 100351
+    // 7×7 · Maestro · parejas ×2 · 19 piezas · conservar 10 · caen 7 · señuelo 10 · soluciones 1 · laboratorio (R6.3)
+    id: 'L93',
+    name: 'Nudo',
+    nameEn: 'Knot',
+    board: ['AABBBCC', 'DEE.FFG', 'DDHHHIG', 'JKKLMIN', 'JJJLOON', 'PPLLQOR', 'PSQQQOR'],
+    target: ['.......', '##...##', '.##.##.', '..###..', '.##.##.', '##...##', '##...##'],
+    links: [['A', 'N'], ['J', 'R']],
+    solution: ['B', 'D', 'G', 'I', 'J', 'L', 'M', 'Q'],
+  },
+  {
+    // 8×8 · Maestro · clásico · 22 piezas · conservar 12 · caen 9 · señuelo 14 · soluciones 1 · nuevo · semilla 94031
+    id: 'L94',
+    name: 'Zigurat',
+    nameEn: 'Ziggurat',
+    board: ['AA.BBCDD', 'AE.FFCGD', '.EHIFJGD', 'KKHHFJG.', 'LLMMNNN.', 'OLMPPPQR', 'OOMSPRRR', 'TTTTUUVV'],
+    target: ['........', '...##...', '..####..', '..####..', '.######.', '.##..##.', '########', '########'],
+    solution: ['A', 'D', 'I', 'L', 'N', 'O', 'Q', 'S', 'U', 'V'],
+  },
+  {
+    // 8×8 · Cierre · clásico · 26 piezas · conservar 11 · caen 9 · señuelo 10 · soluciones 1 · laboratorio (R6.3)
+    id: 'L95',
+    name: 'Umbral',
+    nameEn: 'Threshold',
+    board: ['AABBBCDD', 'AEEEFFFG', 'HHHIIFJG', 'HKLMNOPG', 'QKRMNOPS', 'QQRTUUPS', 'QVVTW.PX', 'YYZZWXXX'],
+    target: ['........', '..####..', '.######.', '###..###', '##....##', '##....##', '##....##', '###..###'],
+    solution: ['A', 'D', 'I', 'J', 'L', 'M', 'N', 'O', 'R', 'S', 'T', 'U', 'W', 'Y', 'Z'],
+  },
+  {
+    // 8×8 · Cierre · fijas ×4 · 26 piezas · conservar 17 · caen 10 · señuelo 10 · soluciones 1 · laboratorio (R6.3)
+    id: 'L96',
+    name: 'Dominio',
+    nameEn: 'Mastery',
+    board: ['.AABBCCD', 'EEEFFDDD', 'GGHIIJJJ', 'KKHLL.MM', 'NNOOPPQQ', '.RRSSTTU', '.VWWXXYU', 'VV.ZZZYY'],
+    target: ['........', '.##..##.', '########', '##.##.##', '...##...', '.######.', '.#.##.#.', '########'],
+    fixed: ['K', 'M', 'R', 'T'],
+    solution: ['D', 'G', 'H', 'N', 'O', 'P', 'Q', 'U', 'Z'],
+  },
+  {
+    // 8×8 · Cierre · colores ×3 · 23 piezas · conservar 14 · caen 14 · señuelo 15 · soluciones 1 · laboratorio (R6.3)
+    id: 'L97',
+    name: 'Espectro',
+    nameEn: 'Spectrum',
+    board: ['AB.CCDEF', 'ABGGGDEF', 'HBGIIJEK', 'HBLLLJEK', 'MNLOOJPP', 'MNQRRSSP', 'MQQRRTTP', 'UUUUVVWW'],
+    target: ['........', '...cc...', '..cccc..', '.ccmmcc.', '.cmmmmc.', '.cmaamc.', 'ccmaamcc', 'cmmaammc'],
+    colors: { A: 'm', B: 'c', C: 'c', D: 'c', E: 'c', F: 'c', G: 'c', H: 'c', I: 'm', J: 'm', K: 'a', L: 'm', M: 'a', N: 'c', O: 'a', P: 'c', Q: 'm', R: 'a', S: 'm', T: 'c', U: 'm', V: 'm', W: 'c' },
+    solution: ['A', 'K', 'M', 'N', 'P', 'T', 'U', 'V', 'W'],
+  },
+  {
+    // 8×8 · Cierre · parejas ×2 · 25 piezas · conservar 12 · caen 11 · señuelo 14 · soluciones 1 · laboratorio (R6.3)
+    id: 'L98',
+    name: 'Conexión',
+    nameEn: 'Connection',
+    board: ['ABBCCDDD', 'AAEEFFGG', 'HHHIIJJG', 'KHLLLMJN', 'KKLOPQNN', 'KRROPQSN', 'TTUVVQSS', 'WWXXXQYY'],
+    target: ['........', '###..###', '##....##', '###..###', '.######.', '..#..#..', '.##..##.', '###..###'],
+    links: [['B', 'T'], ['X', 'Y']],
+    solution: ['C', 'E', 'F', 'I', 'K', 'M', 'N', 'O', 'P', 'V', 'W', 'X'],
+  },
+  {
+    // 8×8 · Cierre · fijas ×2 + colores ×4 + parejas ×2 · 28 piezas · conservar 14 · caen 8 · señuelo 11 · soluciones 1 · laboratorio (R6.3)
+    id: 'L99',
+    name: 'Convergencia',
+    nameEn: 'Convergence',
+    board: ['AABBCCDD', 'EFFGGHHI', 'EJFKLLMN', 'JJOOPPMQ', 'RSSSSTTQ', 'RUVVVVWW', 'UUXYYZZa', 'bbXYYZZa'],
+    target: ['........', 'cc....mm', '.cc..mm.', '..ccmm..', '.vvvvvv.', '..aaaa..', '.mmaacc.', 'mmmaaccc'],
+    fixed: ['S', 'T'],
+    links: [['C', 'P'], ['O', 'a']],
+    colors: { A: 'c', B: 'a', C: 'a', D: 'm', E: 'c', F: 'c', G: 'a', H: 'm', I: 'm', J: 'm', K: 'c', L: 'm', M: 'm', N: 'c', O: 'c', P: 'm', Q: 'a', R: 'm', S: 'v', T: 'v', U: 'm', V: 'a', W: 'c', X: 'm', Y: 'a', Z: 'c', a: 'c', b: 'm' },
+    solution: ['B', 'C', 'E', 'G', 'I', 'J', 'M', 'O', 'Q', 'R', 'W', 'b'],
+  },
+  {
+    // 8×8 · Cierre · fijas ×2 + colores ×4 + parejas ×2 · 28 piezas · conservar 13 · caen 9 · señuelo 13 · soluciones 1 · laboratorio (R6.3)
     id: 'L100',
-    name: 'Culminación',
-    nameEn: 'Culmination',
-    board: ['AA...BCC', 'DDDEFBGG', 'HIJEBBKK', 'HILMNNOP', 'QQLMMNOP', 'RRRSSSST', 'UUVVVWXX', 'YYYYWWWZ'],
-    target: ['........', 'cc....mm', 'ccc..mmm', 'aaccmmaa', 'aaccmmaa', 'vvvvvvvv', 'aammmmaa', 'mmmmmmmm'],
-    fixed: ['R', 'S', 'T'],
-    links: [['K', 'Q'], ['A', 'C']],
-    colors: { A: 'c', B: 'm', C: 'm', D: 'c', E: 'c', F: 'm', G: 'm', H: 'a', I: 'a', J: 'c', K: 'm', L: 'c', M: 'c', N: 'm', O: 'a', P: 'a', Q: 'c', R: 'v', S: 'v', T: 'v', U: 'a', V: 'm', W: 'm', X: 'a', Y: 'm', Z: 'm' },
-    solution: ['J', 'K', 'M', 'N'],
+    name: 'Prisma',
+    nameEn: 'Prism',
+    board: ['AABCCDE.', 'AFBGGGEH', 'IFBJJKKH', 'ILMNNOOP', 'ILMQRSSP', 'ITTQRUUU', 'VWWXXYZ.', 'VVaaXbbb'],
+    target: ['........', '........', '...cc...', '..cccc..', '.ccvvmm.', '.ccvvmm.', '.aammmm.', '..aamm..'],
+    fixed: ['Q', 'R'],
+    links: [['B', 'F'], ['E', 'W']],
+    colors: { A: 'a', B: 'c', C: 'c', D: 'm', E: 'm', F: 'c', G: 'c', H: 'm', I: 'c', J: 'c', K: 'm', L: 'c', M: 'c', N: 'c', O: 'm', P: 'v', Q: 'v', R: 'v', S: 'm', T: 'a', U: 'm', V: 'v', W: 'a', X: 'm', Y: 'm', Z: 'm', a: 'a', b: 'c' },
+    solution: ['A', 'D', 'E', 'H', 'I', 'J', 'L', 'M', 'N', 'P', 'U', 'V', 'Z', 'b'],
   },
 ];
 

@@ -896,6 +896,27 @@ html { background: var(--bg); }
 /* El nivel 8 desbloquea el reto diario (R6.2): indicador ámbar y magenta, los colores de su botón. */
 .unlock-badge.is-daily, .swatch.is-unlock.is-daily { background: linear-gradient(135deg, var(--protect) 0 50%, var(--magenta) 50% 100%); }
 
+/* Selector: tramo final, niveles 95–100 (R6.3). Un filo prismático estático por dentro del borde y
+   una faceta en la esquina; el 100 lleva un cristal tallado. Sin animaciones. */
+.level-btn.is-finale::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  padding: 1px;
+  background: var(--prism);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  opacity: 0.8;
+  pointer-events: none;
+}
+.level-btn.is-finale.is-locked::before { opacity: 0.5; }
+.finale-mark { position: absolute; top: 5px; left: 5px; width: 8px; height: 8px; background: var(--prism); clip-path: polygon(0 0, 100% 0, 0 100%); pointer-events: none; }
+.finale-mark.is-last { top: 4px; left: 4px; width: 8px; height: 10px; background: linear-gradient(120deg, #4de8ff 0 34%, #f4f7ff 34% 46%, #b27bff 46% 70%, #ff5fd2 70%); clip-path: polygon(50% 0, 100% 28%, 100% 72%, 50% 100%, 0 72%, 0 28%); }
+@media (max-width: 360px) { .finale-mark.is-last { top: 2px; left: 2px; width: 6px; height: 8px; } }
+.level-btn.is-locked .finale-mark { opacity: 0.6; }
+.swatch.is-finale { border: none; background: var(--prism); }
+
 /* Móviles estrechos (≤ 360 px): márgenes laterales menores para que los tableros 8×8
    tengan casillas más grandes. */
 @media (max-width: 360px) {

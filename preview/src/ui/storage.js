@@ -1,16 +1,16 @@
 // Guardado del progreso en localStorage, tolerante a fallos: si el almacenamiento no
 // existe, está bloqueado o lleno, el juego sigue funcionando con el progreso en memoria.
-import { parseProgress, serializeProgress } from '../core/progress.js?v=a7ebab4';
-import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=a7ebab4';
-import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=a7ebab4';
-import { bestAfter, levelStars, parseStars, serializeStars } from '../core/stars.js?v=a7ebab4';
+import { parseProgress, serializeProgress } from '../core/progress.js?v=a279411';
+import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=a279411';
+import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=a279411';
+import { bestAfter, levelStars, parseStars, serializeStars } from '../core/stars.js?v=a279411';
 import {
   adsLeft, balance, creditAd, creditDaily, creditLevel, creditPractice, migrateWallet, parseWallet, practiceDue, purchase, refundRetired, serializeWallet, spent,
-} from '../core/fragments.js?v=a7ebab4';
-import { emptyEquipped, isOwned, parseEquipped, RETIRED_ITEMS, serializeEquipped } from '../core/cosmetics.js?v=a7ebab4';
+} from '../core/fragments.js?v=a279411';
+import { emptyEquipped, isOwned, parseEquipped, RETIRED_ITEMS, serializeEquipped } from '../core/cosmetics.js?v=a279411';
 import {
   beginAttempt, closeAttempt, officialAttempt, parseDaily, recordDaily, serializeDaily, streakOf, totalFragments, updateAttempt, weekOf,
-} from '../core/daily.js?v=a7ebab4';
+} from '../core/daily.js?v=a279411';
 
 /**
  * Prefijo de todas las claves de localStorage. Por defecto 'shape-logic'. Una publicación

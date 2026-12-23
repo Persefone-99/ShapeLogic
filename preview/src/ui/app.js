@@ -1,31 +1,31 @@
 // Controlador de la interfaz: pantallas (menú, niveles, partida, ajustes y final), progreso,
 // idioma y conexión de la lógica (Game) con el dibujo y los controles.
-import { Game, MAX_CHANCES, STATUS } from '../core/game.js?v=a7ebab4';
+import { Game, MAX_CHANCES, STATUS } from '../core/game.js?v=a279411';
 import {
   continueLevel, emptyProgress, isCampaignComplete, isUnlocked, levelState, recordCompletion,
-} from '../core/progress.js?v=a7ebab4';
-import { attachPointerInput, cellFromPoint } from './input.js?v=a7ebab4';
-import { fitGrid } from './layout.js?v=a7ebab4';
-import { BoardView, buildShape, colorFor, fallSchedule, renderTarget, wait } from './renderer.js?v=a7ebab4';
-import { levelFingerprint, migrateSavedGames, replayAttempt, restoreGame, serializeGame } from '../core/savegame.js?v=a7ebab4';
-import { levelStars, maxStars, starsForErrors } from '../core/stars.js?v=a7ebab4';
-import { attemptChances, DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=a7ebab4';
-import { DAILY_LEVELS } from '../core/daily-levels.js?v=a7ebab4';
-import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=a7ebab4';
+} from '../core/progress.js?v=a279411';
+import { attachPointerInput, cellFromPoint } from './input.js?v=a279411';
+import { fitGrid } from './layout.js?v=a279411';
+import { BoardView, buildShape, colorFor, fallSchedule, renderTarget, wait } from './renderer.js?v=a279411';
+import { levelFingerprint, migrateSavedGames, replayAttempt, restoreGame, serializeGame } from '../core/savegame.js?v=a279411';
+import { levelStars, maxStars, starsForErrors } from '../core/stars.js?v=a279411';
+import { attemptChances, DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=a279411';
+import { DAILY_LEVELS } from '../core/daily-levels.js?v=a279411';
+import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=a279411';
 import {
   createAbilityStore, createCosmeticsStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage, TIP_IDS,
-} from './storage.js?v=a7ebab4';
-import { SilentAudio } from '../audio/engine.js?v=a7ebab4';
-import { levelMechanics } from '../core/level.js?v=a7ebab4';
-import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=a7ebab4';
+} from './storage.js?v=a279411';
+import { SilentAudio } from '../audio/engine.js?v=a279411';
+import { levelMechanics } from '../core/level.js?v=a279411';
+import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=a279411';
 import {
   ABILITY_IDS, abilitiesUsableOn, addCharges, consumeCharge, devAbilities, grantInitialCharges, markIntroSeen, UNLOCK_LEVEL,
-} from '../core/abilities.js?v=a7ebab4';
-import { abilityHint } from '../core/hints.js?v=a7ebab4';
-import { ABILITY_ICONS, ANCHOR_ICON, CHANCE_ICON, colorMarkIcon, FLAME_ICON, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=a7ebab4';
-import { NoRewardedAds } from './ads.js?v=a7ebab4';
-import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=a7ebab4';
-import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=a7ebab4';
+} from '../core/abilities.js?v=a279411';
+import { abilityHint } from '../core/hints.js?v=a279411';
+import { ABILITY_ICONS, ANCHOR_ICON, CHANCE_ICON, colorMarkIcon, FLAME_ICON, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=a279411';
+import { NoRewardedAds } from './ads.js?v=a279411';
+import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=a279411';
+import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=a279411';
 
 // removeMs: desaparición de la pieza; fallCellMs: caída de una casilla (la duración crece con
 // la distancia elevada a FALL_EXPONENT: caída acelerada). Una caída de 8 casillas dura unos 310 ms.
@@ -33,6 +33,8 @@ import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=a7ebab4';
 // esperar al final de su animación, y las caídas son algo más cortas (fallCellMs y FALL_EXPONENT).
 // rewindMs: regreso al estado anterior tras un movimiento incorrecto (R6.1).
 const TIMING = { removeMs: 200, fallDelayMs: 120, fallCellMs: 120, rewindMs: 200 };
+// Primer nivel del tramo final de la campaña (R6.3).
+const FINALE_LEVEL = 95;
 // Duración del rótulo de entrada del nivel (número y nombre).
 const BANNER_MS = 1700;
 
@@ -92,6 +94,7 @@ const TEMPLATE = `
       <span class="legend-item"><span class="swatch is-locked"></span><span data-i18n="levels.locked"></span></span>
       <span class="legend-item"><span class="swatch is-unlock is-daily"></span><span data-i18n="levels.legendDaily"></span></span>
       <span class="legend-item"><span class="swatch is-unlock"></span><span data-i18n="levels.legendAbilities"></span></span>
+      <span class="legend-item"><span class="swatch is-finale"></span><span data-i18n="levels.legendFinale"></span></span>
     </p>
   </section>
 
@@ -796,6 +799,11 @@ export class App {
         btn.classList.add(daily ? 'unlocks-daily' : 'unlocks-abilities');
         btn.insertAdjacentHTML('beforeend', `<span class="unlock-badge${daily ? ' is-daily' : ''}" aria-hidden="true"></span>`);
       }
+      // Tramo final (R6.3): filo prismático en 95–100 y un cristal en el último nivel.
+      if (n >= FINALE_LEVEL && !this.demo) {
+        btn.classList.add('is-finale');
+        btn.insertAdjacentHTML('beforeend', `<span class="finale-mark${n === total ? ' is-last' : ''}" aria-hidden="true"></span>`);
+      }
       return btn;
     });
     this.els.levelGrid.replaceChildren(...buttons);
@@ -812,6 +820,7 @@ export class App {
       const daily = btn.classList.contains('unlocks-daily');
       const unlocks = daily || btn.classList.contains('unlocks-abilities');
       let label = this.t(daily ? 'levels.buttonUnlockDaily' : unlocks ? 'levels.buttonUnlock' : 'levels.button', { n: btn.dataset.level, state });
+      if (btn.classList.contains('is-finale')) label += `. ${this.t(Number(btn.dataset.level) === this.levels.length ? 'levels.last' : 'levels.finale')}`;
       if (btn.dataset.state === 'completed') label += `. ${this.t('stars.of', { n: btn.dataset.stars })}`;
       btn.setAttribute('aria-label', label);
       if (unlocks) btn.title = label;
