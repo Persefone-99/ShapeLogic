@@ -10,7 +10,7 @@
 // R4.1: también +10 Fragmentos, desde el menú (voluntario).
 // La ventana dice claramente que es una demostración, dura unos 3 s, se puede cancelar (sin
 // recompensa) y se puede usar tantas veces como se quiera. Sin banners ni anuncios automáticos.
-import { CHANCE_ICON, FRAGMENT_ICON, PLAY_ICON, SCAN_ICON, SHIELD_ICON } from './icons.js?v=26749c4';
+import { CHANCE_ICON, FRAGMENT_ICON, PLAY_ICON, SCAN_ICON, SHIELD_ICON } from './icons.js?v=958748f';
 
 /** Icono de lo que da cada anuncio (R6.4). */
 const REWARD_ICONS = {

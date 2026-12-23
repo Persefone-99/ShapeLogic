@@ -3,7 +3,7 @@
 // Formato: el de level.js con las opciones fixed, links y colors.
 // 'solution' lista las piezas a eliminar (sirven en cualquier orden; tocar una pieza vinculada
 // elimina también su pareja). Las pruebas comprueban con el solucionador que es la única.
-import { parseLevel } from './level.js?v=26749c4';
+import { parseLevel } from './level.js?v=958748f';
 
 export const DEMO_LEVEL_DEFS = [
   {

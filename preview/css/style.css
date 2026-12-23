@@ -1339,6 +1339,8 @@ html { background: var(--bg); }
 .streak-now.is-on .streak-now-text { color: #ffd9a0; }
 .streak-best { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 16px; font-variant-numeric: tabular-nums; color: #ffe08a; }
 .streak-best .icon { width: 17px; height: 17px; }
+.streak-weekend { display: flex; align-items: center; justify-content: center; gap: 5px; margin: 8px 0 0; font-size: 12px; color: #c8a8ff; }
+.streak-weekend .icon { flex: none; width: 12px; height: 12px; }
 .streak-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .week-day { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 5px 0 6px; font: 600 12px/1 var(--font-tech); color: #a9b4d6; }
 .week-letter { display: inline-flex; align-items: center; gap: 2px; height: 12px; text-transform: uppercase; }
@@ -1418,7 +1420,11 @@ html { background: var(--bg); }
 .daily-bonus-n { font: 600 30px/1.1 var(--font-tech); color: #e4fbff; text-shadow: 0 0 14px rgba(120, 200, 255, 0.55); }
 .daily-bonus[data-due="false"] { flex-direction: row; justify-content: center; gap: 8px; color: var(--muted); }
 .daily-bonus[data-due="false"] .daily-bonus-gem { width: 22px; height: 22px; opacity: 0.4; filter: grayscale(1); }
-.daily-bonus[data-due="false"] .daily-bonus-n { display: none; }
+.daily-bonus[data-due="false"] :is(.daily-bonus-n, .daily-bonus-once) { display: none; }
+.daily-bonus-once { font-size: 12px; color: var(--muted); }
+/* Salir y retomar: solo en el intento del día. */
+.daily-resume { margin: 3px 0 0; font-size: 12px; line-height: 1.35; text-align: left; color: var(--muted); }
+.daily-intro:not([data-kind="official"]) .daily-resume { display: none; }
 .daily-rule { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 12px; }
 .daily-chances { flex: none; display: inline-flex; gap: 4px; }
 .daily-chances .chance { width: 14px; height: 21px; }

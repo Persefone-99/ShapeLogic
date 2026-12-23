@@ -22,7 +22,7 @@
 //   se registra solo la diferencia (p. ej., 10 y después 20 más al pasar de 1 a 3 estrellas),
 //   así que un día nunca da más de 30. Cada concesión queda anotada en un registro (ledger).
 
-import { MAX_CHANCES } from './game.js?v=26749c4';
+import { MAX_CHANCES } from './game.js?v=958748f';
 
 export const DAILY_VERSION = 1;
 export const DAILY_UNLOCK_LEVEL = 8; // se accede desde el menú tras superar el nivel 8 (R6.2; antes, el 15)

@@ -1,31 +1,31 @@
 // Controlador de la interfaz: pantallas (menú, niveles, partida, ajustes y final), progreso,
 // idioma y conexión de la lógica (Game) con el dibujo y los controles.
-import { Game, MAX_CHANCES, STATUS } from '../core/game.js?v=26749c4';
+import { Game, MAX_CHANCES, STATUS } from '../core/game.js?v=958748f';
 import {
   continueLevel, emptyProgress, isCampaignComplete, isUnlocked, levelState, recordCompletion,
-} from '../core/progress.js?v=26749c4';
-import { attachPointerInput, cellFromPoint } from './input.js?v=26749c4';
-import { fitGrid } from './layout.js?v=26749c4';
-import { BoardView, buildShape, colorFor, fallSchedule, renderTarget, wait } from './renderer.js?v=26749c4';
-import { levelFingerprint, migrateSavedGames, replayAttempt, restoreGame, serializeGame } from '../core/savegame.js?v=26749c4';
-import { levelStars, maxStars, starsForErrors } from '../core/stars.js?v=26749c4';
-import { attemptChances, DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, rewardFor, starsForTime } from '../core/daily.js?v=26749c4';
-import { DAILY_LEVELS } from '../core/daily-levels.js?v=26749c4';
-import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=26749c4';
+} from '../core/progress.js?v=958748f';
+import { attachPointerInput, cellFromPoint } from './input.js?v=958748f';
+import { fitGrid } from './layout.js?v=958748f';
+import { BoardView, buildShape, colorFor, fallSchedule, renderTarget, wait } from './renderer.js?v=958748f';
+import { levelFingerprint, migrateSavedGames, replayAttempt, restoreGame, serializeGame } from '../core/savegame.js?v=958748f';
+import { levelStars, maxStars, starsForErrors } from '../core/stars.js?v=958748f';
+import { attemptChances, DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, rewardFor, starsForTime } from '../core/daily.js?v=958748f';
+import { DAILY_LEVELS } from '../core/daily-levels.js?v=958748f';
+import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=958748f';
 import {
   createAbilityStore, createCosmeticsStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage, TIP_IDS,
-} from './storage.js?v=26749c4';
-import { SilentAudio } from '../audio/engine.js?v=26749c4';
-import { levelMechanics } from '../core/level.js?v=26749c4';
-import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=26749c4';
+} from './storage.js?v=958748f';
+import { SilentAudio } from '../audio/engine.js?v=958748f';
+import { levelMechanics } from '../core/level.js?v=958748f';
+import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=958748f';
 import {
   ABILITY_IDS, abilitiesUsableOn, addCharges, consumeCharge, devAbilities, grantInitialCharges, markIntroSeen, UNLOCK_LEVEL,
-} from '../core/abilities.js?v=26749c4';
-import { abilityHint } from '../core/hints.js?v=26749c4';
-import { ABILITY_ICONS, ANCHOR_ICON, CHANCE_ICON, colorMarkIcon, FLAME_ICON, FRAGMENT_ICON, linkIcon, PLAY_ICON, RETRY_ICON, CLOCK_ICON, EVO_ICON, STAR_ICON, starsRow, TROPHY_ICON } from './icons.js?v=26749c4';
-import { NoRewardedAds } from './ads.js?v=26749c4';
-import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=26749c4';
-import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=26749c4';
+} from '../core/abilities.js?v=958748f';
+import { abilityHint } from '../core/hints.js?v=958748f';
+import { ABILITY_ICONS, ANCHOR_ICON, CHANCE_ICON, colorMarkIcon, FLAME_ICON, FRAGMENT_ICON, linkIcon, PLAY_ICON, RETRY_ICON, CLOCK_ICON, EVO_ICON, STAR_ICON, starsRow, TROPHY_ICON } from './icons.js?v=958748f';
+import { NoRewardedAds } from './ads.js?v=958748f';
+import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=958748f';
+import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=958748f';
 
 // removeMs: desaparición de la pieza; fallCellMs: caída de una casilla (la duración crece con
 // la distancia elevada a FALL_EXPONENT: caída acelerada). Una caída de 8 casillas dura unos 310 ms.
@@ -170,8 +170,8 @@ const TEMPLATE = `
             <span class="daily-kind" hidden></span>
           </div>
           <div class="daily-prizes" role="list" data-i18n-aria="daily.prizes"></div>
-          <p class="daily-bonus" hidden><span class="daily-bonus-gem" aria-hidden="true">${FRAGMENT_ICON}</span><b class="daily-bonus-n" aria-hidden="true">+5</b><span class="daily-bonus-text"></span></p>
-          <div class="daily-rule"><span class="daily-chances" role="img">${`<span class="chance">${CHANCE_ICON}</span>`.repeat(MAX_CHANCES)}</span><p class="overlay-text"></p></div>
+          <p class="daily-bonus" hidden><span class="daily-bonus-gem" aria-hidden="true">${FRAGMENT_ICON}</span><b class="daily-bonus-n" aria-hidden="true">+5</b><span class="daily-bonus-text"></span><small class="daily-bonus-once" data-i18n="daily.once"></small></p>
+          <div class="daily-rule"><span class="daily-chances" role="img">${`<span class="chance">${CHANCE_ICON}</span>`.repeat(MAX_CHANCES)}</span><div><p class="overlay-text"></p><p class="daily-resume" data-i18n="daily.resume"></p></div></div>
           <p class="daily-best" hidden></p>
           <div class="daily-streak">
             <div class="streak-line">
@@ -179,6 +179,7 @@ const TEMPLATE = `
               <span class="streak-best" role="img">${TROPHY_ICON}<b class="streak-best-n"></b></span>
             </div>
             <div class="streak-week" role="list" data-i18n-aria="streak.week"></div>
+            <p class="streak-weekend">${EVO_ICON}<span data-i18n="streak.weekend"></span></p>
           </div>
         </div>
         <button class="btn btn-primary daily-start-btn" type="button" data-i18n="daily.start"></button>
