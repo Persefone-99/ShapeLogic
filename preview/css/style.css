@@ -457,6 +457,10 @@ html { background: var(--bg); }
     var(--edge-fx) border-box;
   box-shadow: 0 0 30px rgba(111, 141, 255, 0.2), 0 24px 56px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
 }
+/* Los mensajes del tablero (R6.4) pueden crecer hacia arriba, sobre la figura objetivo; si aun así
+   no caben (barras del navegador), la tarjeta se desplaza con sus botones siempre a la vista. */
+.board-area > .overlay { inset: auto 0 0; min-height: 100%; z-index: 5; }
+.board-area > .overlay > .overlay-card { max-height: calc(100dvh - 112px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(170, 190, 255, 0.25) transparent; }
 /* Remate geométrico: dos esquinas marcadas en el panel. */
 .overlay-card::before {
   content: '';
@@ -677,6 +681,10 @@ html { background: var(--bg); }
 }
 
 /* ---------- Pausa ---------- */
+/* Zona de toque de los botones del encabezado y del anuncio del menú: mayor que su dibujo, sin
+   quitar altura al tablero (R6.4). */
+.hud .btn::after, .fragments-ad-btn::after { content: ''; position: absolute; inset: -5px 0; }
+.fragments-ad-btn { position: relative; }
 .pause-btn { min-width: 44px; font-weight: 700; letter-spacing: 0.08em; }
 .modal {
   position: fixed;
@@ -856,14 +864,33 @@ html { background: var(--bg); }
 }
 .intro-line { display: flex; gap: 10px; align-items: flex-start; margin: 0 0 10px; font-size: 14px; line-height: 1.4; }
 .intro-line .icon { flex: none; width: 22px; height: 22px; margin-top: 1px; }
+/* Habilidades (R6.4): una ficha por habilidad, con su icono y su color. */
+.intro-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 4px 0 12px; }
+.intro-tiles .intro-line { flex-direction: column; align-items: center; gap: 6px; margin: 0; padding: 14px 8px 12px; font-size: 13px; line-height: 1.35; text-align: center; border: 1px solid color-mix(in srgb, var(--tile) 45%, transparent); background: color-mix(in srgb, var(--tile) 8%, transparent); }
+.intro-tiles .intro-line .icon { width: 34px; height: 34px; margin: 0; }
+.intro-tiles .intro-line b { font: 600 15px var(--font-tech); letter-spacing: 0.04em; color: var(--tile); }
+.intro-scanner { --tile: var(--scan); }
+.intro-protection { --tile: var(--protect); }
 .intro-scanner .icon { color: var(--scan); filter: drop-shadow(0 0 4px var(--scan)); }
 .intro-protection .icon { color: var(--protect); filter: drop-shadow(0 0 4px var(--protect)); }
-.intro-card .overlay-text { font-size: 13px; }
-.intro-ok-btn, .mechanic-ok-btn { display: block; margin: 4px auto 0; min-width: 140px; }
+.intro-card .overlay-text { font-size: 13px; text-align: center; }
+.intro-ok-btn, .mechanic-ok-btn { position: sticky; bottom: 0; display: block; width: 100%; min-height: 46px; margin: 4px auto 0; font-family: var(--font-tech); font-size: 16px; letter-spacing: 0.06em; }
+/* Demostración de la mecánica (R6.4) con las piezas del juego. El movimiento se ve dos veces. */
+.mechanic-demo { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 6px 0 12px; padding: 12px 10px; background: rgba(5, 7, 16, 0.55); border: 1px solid rgba(170, 190, 255, 0.1); }
+.mechanic-demo .grid { flex: none; height: 62px; background: none; border: none; box-shadow: none; }
+.mechanic-demo[data-demo="colors"] .grid { height: 54px; }
+.mechanic-demo[data-demo="fixed"] .grid { height: 84px; }
+.mechanic-demo[data-demo="fixed"] .grid { border-bottom: 1px solid rgba(170, 190, 255, 0.35); }
+.demo-equals { flex: none; width: 14px; height: 7px; border: solid rgba(220, 228, 255, 0.75); border-width: 2px 0; }
+.mechanic-demo[data-demo="fixed"] [data-piece-id="demo-1"] { animation: demo-drop 900ms cubic-bezier(0.5, 0, 0.7, 0.4) 350ms 2 both; }
+@keyframes demo-drop { 0% { transform: translateY(-55%); opacity: 0; } 25% { opacity: 1; } 55%, 100% { transform: none; opacity: 1; } }
+.mechanic-demo[data-demo="links"] .linked { animation: demo-vanish 1300ms ease-in-out 500ms 2; }
+@keyframes demo-vanish { 0%, 20%, 100% { opacity: 1; } 45%, 75% { opacity: 0.08; } }
 
 /* Explicación de una mecánica especial (R2.2), la primera vez que aparece. */
 .mechanic-card { --edge-fx: linear-gradient(100deg, #dfe7ff, #c39bff 50%, var(--scan)); }
 .mechanic-card .overlay-title { background: linear-gradient(100deg, #dfe7ff, #fff 50%, #c39bff); -webkit-background-clip: text; background-clip: text; }
+.mechanic-line { align-items: center; justify-content: center; }
 .mechanic-icon { flex: none; display: flex; width: 26px; height: 26px; margin-top: 1px; }
 .mechanic-icon svg { width: 100%; height: 100%; }
 .mechanic-intro[data-mechanic="fixed"] .mechanic-icon { color: #f4f7ff; filter: drop-shadow(0 0 4px #dfe7ff); }
@@ -944,7 +971,20 @@ html { background: var(--bg); }
   letter-spacing: 0.18em;
   text-transform: uppercase;
 }
+/* Reproducción y recompensa (R6.4). */
+.demo-ad-stage { display: flex; align-items: center; justify-content: center; gap: 18px; margin: 8px 0 2px; }
+.demo-ad-play { display: grid; place-items: center; width: 64px; height: 64px; color: #fff; border: 2px solid transparent; background: linear-gradient(rgba(16, 18, 36, 0.96), rgba(16, 18, 36, 0.96)) padding-box, var(--prism) border-box; box-shadow: 0 0 20px rgba(178, 123, 255, 0.35); }
+.demo-ad-play .icon { width: 26px; height: 26px; margin-left: 4px; }
+.demo-ad-prize { display: flex; gap: 5px; color: var(--scan); }
+.demo-ad-prize svg { width: 44px; height: 44px; }
+.demo-ad-prize .chance-icon { width: 26px; height: 40px; }
+.demo-ad[data-placement="daily-chances"] .demo-ad-prize .chance-icon { width: 20px; height: 32px; }
+.demo-ad[data-placement="ability:protection"] .demo-ad-prize { color: var(--protect); }
+.demo-ad-prize .ch-body { fill: rgba(77, 232, 255, 0.42); }
+.demo-ad-prize .ch-facet { fill: rgba(214, 244, 255, 0.72); }
+.demo-ad-prize .ch-edge { stroke: #8ff0ff; }
 .demo-ad-card .overlay-title { margin: 2px 0 0; }
+.demo-ad .modal-card .demo-ad-title { font-size: 20px; letter-spacing: 0.06em; text-transform: none; color: #fff; text-shadow: 0 0 12px rgba(178, 123, 255, 0.5); }
 .demo-ad-card .overlay-text { margin: 0; font-size: 13px; }
 .demo-ad-bar { height: 6px; margin-top: 6px; background: rgba(170, 190, 255, 0.12); overflow: hidden; }
 .demo-ad-fill { display: block; height: 100%; background: var(--prism); transform-origin: left; animation: demo-ad-progress linear forwards; }
@@ -986,9 +1026,27 @@ html { background: var(--bg); }
 
 /* Mensaje del tablero: acción principal gratuita (Reintentar) y, debajo, la secundaria (Continuar
    con anuncio, o Menú en los retos diarios). */
-.result-overlay .overlay-btn, .result-overlay .overlay-alt-btn { display: block; min-width: 180px; margin: 0 auto; }
-.result-overlay .overlay-btn { margin-top: 4px; padding: 11px 18px; font-size: 16px; }
-.result-overlay .overlay-alt-btn { margin-top: 10px; padding: 11px 12px; font-size: 13px; color: #c3cbe6; }
+.result-overlay .overlay-btn, .result-overlay .overlay-alt-btn { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-width: 200px; min-height: 46px; margin: 0 auto; }
+.result-overlay .overlay-btn { margin-top: 4px; padding: 10px 16px; font-size: 16px; }
+.result-overlay .overlay-alt-btn { margin-top: 10px; padding: 10px 12px; font-size: 14px; color: #c3cbe6; }
+.result-overlay .btn .icon { flex: none; width: 16px; height: 16px; }
+/* Continuar con anuncio (R6.4): violeta, con reproducción y lo que se recupera (+1 o +3 cristales). */
+:is(.app, .app[data-status="out"]) .result-overlay .btn.is-ad { border: 1px solid rgba(178, 123, 255, 0.75); background: var(--glass-sheen), linear-gradient(180deg, rgba(178, 123, 255, 0.24), rgba(178, 123, 255, 0.1)), rgba(16, 14, 34, 0.95); color: #e6dbff; }
+.btn.is-ad .icon { color: #c9a8ff; }
+.btn.is-ad::after { content: attr(data-gain); order: 1; font: 600 15px var(--font-tech); color: #c9f6ff; }
+.btn.is-ad .chance-icon { order: 2; flex: none; width: 10px; height: 16px; margin-left: -4px; }
+.btn.is-ad .ch-body { fill: rgba(77, 232, 255, 0.42); }
+.btn.is-ad .ch-facet { fill: rgba(214, 244, 255, 0.72); }
+.btn.is-ad .ch-edge { stroke: #8ff0ff; }
+/* Sin oportunidades: los tres cristales agotados. */
+.overlay-chances { display: flex; justify-content: center; gap: 12px; margin: 6px 0 10px; }
+.overlay-chances .chance { width: 24px; height: 36px; }
+.overlay-chances .ch-body { fill: rgba(255, 122, 107, 0.06); }
+.overlay-chances .ch-edge { stroke: rgba(255, 154, 141, 0.6); stroke-dasharray: 2.4 1.6; }
+/* La racha acaba de subir: llama y días, con un único latido. */
+.overlay-streak { display: inline-flex; align-items: center; gap: 7px; margin: 0 0 12px; padding: 5px 14px; border: 1px solid rgba(255, 159, 67, 0.55); background: rgba(255, 159, 67, 0.12); font: 600 20px/1 var(--font-tech); color: #ffd9a0; animation: streak-up 700ms cubic-bezier(0.2, 0.9, 0.3, 1.3) 250ms backwards; }
+.overlay-streak .flame-icon { width: 18px; height: 22px; }
+@keyframes streak-up { 0% { transform: scale(0.4); opacity: 0; } 55% { transform: scale(1.18); opacity: 1; box-shadow: 0 0 26px rgba(255, 159, 67, 0.7); } 100% { transform: none; } }
 
 /* Pieza protegida (Protección): contorno y escudo dorados durante todo el intento; acompaña
    a la pieza al caer. Al intentar eliminarla, el escudo late un instante. */
@@ -1068,7 +1126,7 @@ html { background: var(--bg); }
 .target-shape.pattern-shape .h-edge { stroke: color-mix(in srgb, var(--c) 55%, #fff); }
 .target-shape.pattern-shape .cell { box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.3); }
 /* En los patrones, el color de la pieza es información: cuerpo más opaco. */
-.board .piece[data-color] .g-fill { fill-opacity: max(var(--m-fill-op, 0.34), 0.5); }
+:is(.board, .demo-board) .piece[data-color] .g-fill { fill-opacity: max(var(--m-fill-op, 0.34), 0.5); }
 
 /* Marcas de los colores funcionales (R2.2): un trazo blanco por color (anillo, aspa, triángulo,
    dos barras) para distinguirlos sin depender del color. En las piezas, en la esquina inferior
@@ -1086,8 +1144,8 @@ html { background: var(--bg); }
   height: 100%;
   filter: drop-shadow(0 0 1px rgba(5, 6, 12, 0.95)) drop-shadow(0 0 2px rgba(5, 6, 12, 0.7));
 }
-.board .color-mark { left: 7%; bottom: 7%; width: 30%; height: 30%; opacity: 0.92; }
-.target .color-mark { inset: 24%; opacity: 0.85; }
+:is(.board, .demo-board) .color-mark { left: 7%; bottom: 7%; width: 30%; height: 30%; opacity: 0.92; }
+:is(.target, .demo-target, .final-figure) .color-mark { inset: 24%; opacity: 0.85; }
 
 /* ---------- Estrellas (R3.1) ----------
    Doradas con brillo (como el filo de la Protección); sin ganar, solo el contorno.
@@ -1195,8 +1253,7 @@ html { background: var(--bg); }
 .fragments-note[data-tone="warn"] { color: var(--muted); }
 .fragments-note[hidden] { display: none; }
 .notice.is-info { background: rgba(77, 232, 255, 0.05); border-color: rgba(77, 232, 255, 0.45); }
-.overlay-reward .fragment-icon { display: inline-block; width: 14px; height: 14px; margin-right: 6px; vertical-align: -2px; }
-.final-stars { margin-top: 10px; font-size: 16px; }
+.overlay-reward .fragment-icon { display: inline-block; width: 20px; height: 20px; margin-right: 7px; vertical-align: -4px; }
 .stars-summary { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 2px 14px; text-align: center; }
 .stars-rule { margin: 0; color: var(--muted); font-size: 12px; }
 @media (min-width: 700px) and (min-height: 560px) {
@@ -1207,15 +1264,17 @@ html { background: var(--bg); }
 /* Victoria: tres estrellas grandes; las ganadas aparecen una tras otra. */
 .overlay-stars { margin: 2px 0 8px; display: flex; justify-content: center; }
 .win-stars { gap: 8px; }
-.win-stars .star { width: 30px; height: 30px; }
+.win-stars .star { width: 38px; height: 38px; }
 .win-stars .star.is-on { animation: star-in 320ms ease-out both; }
 .win-stars .star.is-on:nth-child(2) { animation-delay: 140ms; }
 .win-stars .star.is-on:nth-child(3) { animation-delay: 280ms; }
 @keyframes star-in { from { opacity: 0.12; } to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .win-stars .star.is-on { animation: none; } }
+.overlay-note .icon { width: 13px; height: 13px; margin-right: 5px; vertical-align: -2px; }
+.overlay-text.is-time { font: 600 17px var(--font-tech); font-variant-numeric: tabular-nums; color: var(--text); }
 .overlay-note { margin: 0 0 8px; font-family: var(--font-tech); font-size: 13px; letter-spacing: 0.04em; color: #ffe08a; }
 @media (max-width: 360px) {
-  .win-stars .star { width: 26px; height: 26px; }
+  .win-stars .star { width: 34px; height: 34px; }
   .stars-rule { font-size: 11px; letter-spacing: -0.01em; }
 }
 
@@ -1260,35 +1319,43 @@ html { background: var(--bg); }
 
 /* Racha (R6.2): llama tallada (ámbar, naranja y magenta) y los siete días de la semana. */
 .flame-icon { display: block; width: 12px; height: 15px; overflow: visible; }
-.flame-icon .fl-body { fill: #ff9f5a; }
-.flame-icon .fl-side { fill: var(--magenta); opacity: 0.75; }
-.flame-icon .fl-core { fill: #ffe9a8; }
+.flame-icon .fl-body { fill: #ff8a2b; }
+.flame-icon .fl-side { fill: #ffb42e; opacity: 0.9; }
+.flame-icon .fl-core { fill: #fff0b8; }
 .daily-label, .daily-flame { display: inline-flex; align-items: center; }
 .daily-label { gap: 10px; }
 .daily-flame { gap: 4px; font-size: 14px; font-variant-numeric: tabular-nums; color: #ffc98a; }
 .daily-flame[hidden] { display: none; }
-.daily-streak { margin: 0 0 12px; padding-top: 9px; border-top: 1px solid rgba(170, 190, 255, 0.14); }
-.streak-line { margin: 0 0 7px; display: flex; align-items: center; justify-content: center; gap: 16px; font-family: var(--font-tech); font-size: 13px; }
-.streak-now { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
-.streak-now.is-on { color: #ffc98a; }
-.streak-now:not(.is-on) .flame-icon { opacity: 0.35; filter: grayscale(1); }
-.streak-best { color: var(--muted); }
-.streak-week { display: flex; justify-content: center; gap: 5px; }
-.week-day { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 24px; font-size: 11px; color: var(--muted); }
-.week-letter { text-transform: uppercase; line-height: 1; }
-.week-mark { box-sizing: border-box; display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid rgba(170, 190, 255, 0.22); background: rgba(9, 10, 20, 0.5); }
-.week-day[data-mode="evolution"] .week-mark { border-color: rgba(178, 123, 255, 0.6); }
-.week-day[data-mode="evolution"] .week-letter, .streak-weekend { color: #c8b6ff; }
-.week-day[data-state="star"] .week-mark { border-color: rgba(255, 201, 77, 0.75); background: rgba(255, 201, 77, 0.14); }
-.week-day .star-icon { width: 13px; height: 13px; }
-.week-day .star-icon path { fill: var(--protect); }
-.week-day[data-state="failed"] .week-mark::after { content: ''; width: 8px; height: 2px; background: #ffb4aa; }
-.week-day[data-state="missed"] .week-mark::after { content: ''; width: 4px; height: 4px; background: rgba(169, 180, 214, 0.45); }
-.week-day[data-state="future"] { opacity: 0.6; }
-.week-day.is-today .week-letter { color: #fff; font-weight: 700; }
-.week-day.is-today .week-mark { outline: 1px solid rgba(77, 232, 255, 0.85); outline-offset: 1px; }
-.streak-weekend { margin: 7px 0 0; font-size: 11px; text-align: center; }
-.daily-goal-item { white-space: nowrap; }
+.daily-streak { padding: 12px 0 2px; border-top: 1px solid rgba(170, 190, 255, 0.14); }
+.streak-line { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 2px 10px; font-family: var(--font-tech); }
+.streak-now { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: var(--muted); }
+.streak-flame { position: relative; flex: none; }
+.streak-flame .flame-icon { width: 25px; height: 30px; }
+.streak-now.is-on .streak-flame { filter: drop-shadow(0 0 7px rgba(255, 150, 40, 0.6)); }
+.streak-now:not(.is-on) .flame-icon { opacity: 0.4; filter: grayscale(1); }
+.streak-now-n { font-size: 30px; line-height: 1; font-variant-numeric: tabular-nums; }
+.streak-now.is-on .streak-now-n { background: linear-gradient(180deg, #ffe9a8, #ffb42e 55%, #ff8a2b); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.streak-now-text { font-size: 13px; letter-spacing: 0.03em; }
+.streak-now.is-on .streak-now-text { color: #ffd9a0; }
+.streak-best { flex: none; display: inline-flex; align-items: center; gap: 6px; font-size: 16px; font-variant-numeric: tabular-nums; color: #ffe08a; }
+.streak-best .icon { width: 17px; height: 17px; }
+.streak-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+.week-day { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 5px 0 6px; font: 600 12px/1 var(--font-tech); color: #a9b4d6; }
+.week-letter { display: inline-flex; align-items: center; gap: 2px; height: 12px; text-transform: uppercase; }
+.week-letter .icon { width: 11px; height: 11px; }
+.week-mark { box-sizing: border-box; display: grid; place-items: center; width: 26px; height: 26px; border: 1px solid rgba(170, 190, 255, 0.3); background: rgba(9, 10, 20, 0.5); }
+/* Fin de semana: violeta y con el icono de la figura evolutiva. */
+.week-day[data-mode="evolution"] { color: #c8a8ff; }
+.week-day[data-mode="evolution"] .week-mark { border-color: rgba(178, 123, 255, 0.75); }
+/* Cada estado, con su propia forma: estrella, aspa, guion, punto y hueco discontinuo. */
+.week-day[data-state="star"] .week-mark { border-color: #ffc94d; background: linear-gradient(160deg, rgba(255, 201, 77, 0.36), rgba(255, 138, 43, 0.22)); }
+.week-day .star-icon { width: 16px; height: 16px; }
+.week-day .star-icon path { fill: var(--protect); stroke: #fff1c2; stroke-width: 1; }
+.week-day[data-state="failed"] .week-mark { background: linear-gradient(45deg, transparent 47%, #ff9a8d 47% 53%, transparent 53%) center / 12px 12px no-repeat, linear-gradient(-45deg, transparent 47%, #ff9a8d 47% 53%, transparent 53%) center / 12px 12px no-repeat, rgba(255, 122, 107, 0.08); }
+.week-day[data-state="missed"] .week-mark::after { content: ''; width: 8px; height: 2px; background: rgba(169, 180, 214, 0.6); }
+.week-day[data-state="open"] .week-mark::after { content: ''; width: 7px; height: 7px; background: var(--accent); transform: rotate(45deg); }
+.week-day[data-state="future"] .week-mark { border-style: dashed; background: none; opacity: 0.7; }
+.week-day.is-today { color: #fff; background: rgba(77, 232, 255, 0.12); box-shadow: inset 0 0 0 1px rgba(77, 232, 255, 0.75); }
 /* Etiqueta del intento, junto al objetivo: oficial (ámbar) o práctica (violeta, con los 5
    Fragmentos si aún se pueden ganar). */
 .daily-tag { position: absolute; left: 0; top: 0; z-index: 1; margin: 0; display: flex; align-items: center; gap: 6px; padding: 4px 7px; border: 1px solid rgba(255, 201, 77, 0.6); background: rgba(255, 201, 77, 0.1); font: 600 11px/1 var(--font-tech); letter-spacing: 0.04em; color: #ffe08a; }
@@ -1299,25 +1366,82 @@ html { background: var(--bg); }
 .confirm-modal .modal-card { max-width: min(88%, 320px); text-align: center; }
 .daily-goal .star { width: 11px; height: 11px; }
 /* Contrarreloj: tablero y figura ocultos hasta «Empezar» y durante la pausa (el cronómetro se
-   detiene). En la figura evolutiva (sin tiempo) se ven desde el principio. */
-.app[data-daily-mode="timed"][data-daily="ready"] .board,
-.app[data-daily-mode="timed"][data-daily="ready"] .target,
+   detiene). */
+/* Antes de empezar (R6.4) no se adelanta nada del reto en ninguna modalidad: ni tablero ni figuras. */
+.app[data-daily="ready"] :is(.target-row, .board, .hint) { visibility: hidden; }
+.app[data-daily="ready"] .hud :is(.daily-clock, .chances, .restart) { display: none; }
+.app[data-daily="ready"] .target-row * { visibility: hidden; }
+.app[data-daily="ready"][data-daily-mode] .level-info { display: block; }
 .app[data-daily-mode="timed"][data-status="out"] .board,
 .app[data-daily-mode="timed"][data-status="out"] .target,
 .app[data-daily-mode="timed"][data-paused="true"] .board,
 .app[data-daily-mode="timed"][data-paused="true"] .target { visibility: hidden; }
 
-.daily-card { max-width: min(92%, 340px); }
-.daily-card .overlay-title { color: #ffe08a; text-shadow: 0 0 12px rgba(255, 201, 77, 0.4); }
-.daily-date { margin: -2px 0 10px; font-family: var(--font-tech); font-size: 13px; letter-spacing: 0.08em; color: var(--muted); }
-.daily-goals { margin: 0 0 10px; font-family: var(--font-tech); font-size: 13px; color: #ffe08a; }
-.daily-best { margin: 0 0 12px; font-size: 13px; color: var(--text); }
+/* Presentación del reto (R6.4): ocupa la pantalla bajo el encabezado. Si no cabe, se desplaza el
+   contenido y el botón principal queda siempre a la vista. */
+.daily-intro { inset: 58px 0 0; z-index: 5; padding: 0 14px max(12px, env(safe-area-inset-bottom)); background: none; }
+.daily-card { --hue: var(--protect); --edge-fx: linear-gradient(100deg, var(--protect), #ff9f5a 55%, var(--magenta)); display: flex; flex-direction: column; width: 100%; max-width: 380px; max-height: 100%; padding: 18px 16px 16px; }
+.daily-intro[data-kind="practice"] .daily-card { --hue: #b27bff; --edge-fx: linear-gradient(100deg, #7b8dff, #b27bff 55%, #8b94aa); }
+.daily-intro[data-kind="evolution"] .daily-card { --hue: #b27bff; --edge-fx: linear-gradient(100deg, var(--accent), #b27bff 50%, var(--magenta)); }
+.card-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+.daily-head { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; text-align: left; }
+.daily-mode-icon { flex: none; display: grid; place-items: center; width: 48px; height: 48px; color: var(--hue); border: 1px solid color-mix(in srgb, var(--hue) 60%, transparent); background: color-mix(in srgb, var(--hue) 12%, transparent); }
+.daily-mode-icon .icon { width: 30px; height: 30px; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--hue) 70%, transparent)); }
+.daily-heading { flex: 1; min-width: 0; }
+.daily-card .overlay-title { margin: 0; font-size: 21px; line-height: 1.15; letter-spacing: 0.03em; color: #fff; }
+.daily-date { margin: 3px 0 0; font-size: 12px; color: var(--muted); }
+.daily-kind { flex: none; padding: 5px 8px; font: 600 12px/1 var(--font-tech); letter-spacing: 0.05em; color: #14100a; background: var(--protect); }
+.daily-intro[data-kind="practice"] .daily-kind { color: #d9c4ff; background: none; box-shadow: inset 0 0 0 1px rgba(178, 123, 255, 0.7); }
+/* Contrarreloj oficial: una tarjeta por recompensa. */
+.daily-prizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 14px; }
+.prize { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 10px 2px; border: 1px solid rgba(255, 201, 77, 0.32); background: rgba(255, 201, 77, 0.06); font-family: var(--font-tech); }
+.prize:first-child:not(.stage) { border-color: rgba(255, 201, 77, 0.85); background: rgba(255, 201, 77, 0.15); }
+.prize .star { width: 17px; height: 17px; }
+.prize .star:not(.is-on) { display: none; }
+.prize-time { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: #fff; }
+.prize-time small { font-size: 11px; font-weight: 400; color: #a9b4d6; }
+.prize-gain { display: inline-flex; align-items: center; gap: 4px; font-size: 15px; font-weight: 600; color: #d3f3ff; }
+.prize-gain .fragment-icon { width: 15px; height: 15px; }
+.prize.is-gone { opacity: 0.38; border-style: dashed; }
+.prize.is-gone .prize-time { text-decoration: line-through; }
+/* Figura evolutiva: tres etapas numeradas y unidas. */
+.daily-intro[data-kind="evolution"] .daily-prizes { gap: 0; }
+.prize.stage { gap: 9px; padding: 4px 2px; border: none; background: none; }
+.stage:not(:first-child)::before { content: ''; position: absolute; top: 25px; left: calc(-50% + 25px); width: calc(100% - 50px); height: 2px; background: linear-gradient(90deg, rgba(77, 232, 255, 0.7), rgba(178, 123, 255, 0.8)); }
+.stage-num { display: grid; place-items: center; width: 44px; height: 44px; font-size: 21px; font-weight: 600; color: #fff; background: linear-gradient(150deg, rgba(77, 232, 255, 0.35), rgba(178, 123, 255, 0.45)); clip-path: polygon(50% 0, 100% 27%, 100% 73%, 50% 100%, 0 73%, 0 27%); }
+.stage:last-child .stage-num { background: linear-gradient(130deg, #2aa9c4, #8a5be0 55%, #d64bb0); }
+.stage.is-done .stage-num { color: #0d1a08; background: var(--win); }
+.stage.is-done .stage-num::after { content: '✓'; position: absolute; top: 2px; right: calc(50% - 30px); font-size: 15px; color: var(--win); }
+/* Práctica: el cristal y sus 5 Fragmentos. */
+.daily-bonus { display: flex; flex-direction: column; align-items: center; gap: 4px; margin: 0 0 14px; font-size: 14px; color: #d9ccff; }
+.daily-bonus-gem { width: 52px; height: 52px; }
+.daily-bonus-n { font: 600 30px/1.1 var(--font-tech); color: #e4fbff; text-shadow: 0 0 14px rgba(120, 200, 255, 0.55); }
+.daily-bonus[data-due="false"] { flex-direction: row; justify-content: center; gap: 8px; color: var(--muted); }
+.daily-bonus[data-due="false"] .daily-bonus-gem { width: 22px; height: 22px; opacity: 0.4; filter: grayscale(1); }
+.daily-bonus[data-due="false"] .daily-bonus-n { display: none; }
+.daily-rule { display: flex; align-items: center; justify-content: center; gap: 12px; margin-bottom: 12px; }
+.daily-chances { flex: none; display: inline-flex; gap: 4px; }
+.daily-chances .chance { width: 14px; height: 21px; }
+.daily-rule .overlay-text { margin: 0; font-size: 13px; line-height: 1.35; text-align: left; color: #b9c2dc; }
+.daily-best { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+.daily-best[data-official="active"] { color: #ffe08a; }
+.daily-start-btn { flex: none; width: 100%; min-height: 54px; margin-top: 14px; font: 600 19px var(--font-tech); letter-spacing: 0.08em; }
+@media (max-width: 360px) {
+  .daily-intro { inset: 54px 0 0; padding: 0 8px 8px; }
+  .daily-card { padding: 14px 12px 12px; }
+  .daily-head { gap: 10px; margin-bottom: 12px; }
+  .daily-mode-icon { width: 42px; height: 42px; }
+  .daily-card .overlay-title { font-size: 19px; }
+  .mechanic-demo[data-demo="colors"] { gap: 9px; padding: 10px 4px; }
+  .mechanic-demo[data-demo="colors"] .grid { height: 46px; }
+}
 .overlay-reward {
   margin: 0 0 10px;
   font-family: var(--font-tech);
-  font-size: 14px;
-  letter-spacing: 0.06em;
-  color: #c8b6ff;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #d9ccff;
   text-shadow: 0 0 10px rgba(167, 139, 255, 0.45);
 }
 @media (max-width: 360px) {
@@ -1375,7 +1499,6 @@ html { background: var(--bg); }
 .evo-fig[data-state="done"] .evo-num { background: #9dff6a; }
 .evo-fig[data-state="done"] .evo-num::after { content: ' ✓'; }
 .evo-target::after { display: none; }
-.daily-intro[data-daily-mode="evolution"] .daily-goals { color: #c8b6ff; }
 @media (max-width: 360px) {
   .evo-row { gap: 8px; }
 }
@@ -1503,7 +1626,7 @@ html { background: var(--bg); }
 .collection-tabs { display: flex; gap: 8px; }
 .collection-tab {
   flex: 1 1 0;
-  min-height: 36px;
+  min-height: 42px;
   font-family: var(--font-tech);
   font-size: 13px;
   font-weight: 600;
@@ -1588,8 +1711,14 @@ html { background: var(--bg); }
 .card-frame { position: absolute; inset: 22% 26%; border: 1px solid var(--f-border); background: rgba(8, 10, 22, 0.55); box-shadow: 0 0 10px var(--f-glow); }
 .card-name { font-family: var(--font-tech); font-size: 12px; font-weight: 600; letter-spacing: 0.04em; line-height: 1.2; overflow-wrap: anywhere; }
 .card-meta { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 2px 8px; font-size: 11px; line-height: 1.2; }
-.card-price { color: #cfe9ff; }
+/* Una sola línea por tarjeta (R6.4): el precio si se puede comprar; si no, su estado. La etiqueta
+   accesible conserva las dos cosas. */
+.cosmetic-card[data-state="locked"] .card-state { display: none; }
+.card-price { font-size: 13px; font-weight: 600; color: #cfe9ff; }
 .card-state { color: var(--muted); }
+.cosmetic-card:not([data-state="locked"]) .card-price { display: none; }
+.cosmetic-card:not([data-state="locked"]) .card-state { font-weight: 600; }
+.cosmetic-card[data-state="equipped"] .card-state::before { content: '✓ '; }
 .cosmetic-card[data-state="owned"] .card-state { color: #cfe9ff; }
 .cosmetic-card[data-state="equipped"] .card-state { color: #caffb0; }
 
@@ -1601,7 +1730,7 @@ html { background: var(--bg); }
 @media (max-height: 640px) {
   .collection-screen { gap: 6px; }
   .collection-preview { max-height: 24vh; min-height: 96px; }
-  .collection-tab { min-height: 34px; }
+  .collection-tab { min-height: 40px; }
   .collection-grid[data-kind="backdrop"] .card-art { aspect-ratio: 2 / 1; }
 }
 
@@ -1707,3 +1836,61 @@ html { background: var(--bg); }
 .collection-preview.is-prism { border-color: rgba(190, 160, 255, 0.55); box-shadow: 0 0 18px rgba(178, 123, 255, 0.22); }
 .preview-fx { position: absolute; z-index: auto; inset: auto; left: 0; top: 50%; width: 100%; aspect-ratio: 16 / 9; transform: translateY(-50%); }
 .display-toggles { display: flex; flex-direction: column; gap: 10px; }
+
+/* ---------- Pantallas con poca altura (R6.4): barras del navegador o móviles pequeños ---------- */
+@media (max-height: 640px) {
+  .menu-screen, .final-screen { overflow: hidden auto; justify-content: safe center; scrollbar-width: none; }
+  .menu-screen > *, .final-screen > * { flex-shrink: 0; }
+  .final-rays { inset: -4%; }
+}
+@media (max-height: 540px) {
+  .daily-intro { padding-bottom: 6px; }
+  .daily-card { padding: 10px 12px; }
+  .daily-head { margin-bottom: 8px; }
+  .daily-mode-icon { width: 36px; height: 36px; }
+  .daily-prizes { margin-bottom: 8px; }
+  .prize { gap: 4px; padding: 6px 2px; }
+  .daily-bonus { margin-bottom: 8px; }
+  .daily-bonus-gem { width: 34px; height: 34px; }
+  .daily-bonus-n { font-size: 24px; }
+  .daily-rule, .daily-best { margin-bottom: 7px; }
+  .daily-streak { padding-top: 7px; }
+  .streak-line { margin-bottom: 5px; }
+  .streak-now-n { font-size: 24px; }
+  .streak-flame .flame-icon { width: 20px; height: 24px; }
+  .week-day { gap: 3px; padding: 3px 0 4px; }
+  .week-mark { width: 22px; height: 22px; }
+  .daily-start-btn { min-height: 46px; margin-top: 8px; }
+  .board-area > .overlay > .overlay-card { padding-top: 12px; padding-bottom: 12px; }
+  .overlay-chances { margin: 2px 0 6px; }
+  .overlay-chances .chance { width: 18px; height: 27px; }
+  .win-stars .star { width: 28px; height: 28px; }
+  .overlay-streak { margin-bottom: 8px; padding: 3px 12px; }
+  .menu-screen .subtitle, .menu-screen .menu-art { display: none; }
+}
+
+/* ---------- Final de campaña (R6.4) ----------
+   La figura de «Prisma» con sus cuatro colores y un abanico de luz que se abre una vez. */
+.final-screen .menu-hero { gap: 12px; }
+.final-art { position: relative; display: grid; place-items: center; width: min(74vw, 36vh, 290px); aspect-ratio: 1; }
+.final-rays {
+  position: absolute;
+  inset: -14%;
+  background: repeating-conic-gradient(from 4deg, rgba(77, 232, 255, 0.34) 0 5deg, transparent 5deg 15deg, rgba(178, 123, 255, 0.34) 15deg 20deg, transparent 20deg 30deg, rgba(255, 95, 210, 0.32) 30deg 35deg, transparent 35deg 45deg, rgba(255, 201, 77, 0.32) 45deg 50deg, transparent 50deg 60deg);
+  -webkit-mask: radial-gradient(circle, #000 18%, transparent 68%);
+  mask: radial-gradient(circle, #000 18%, transparent 68%);
+}
+.final-figure { width: 82%; aspect-ratio: 1; background: none; border: none; box-shadow: none; transform: translateY(-9%); }
+.screen-in .final-rays { animation: final-rays 1500ms cubic-bezier(0.16, 0.8, 0.3, 1) backwards; }
+@keyframes final-rays { from { transform: scale(0.15) rotate(-50deg); opacity: 0; } 45% { opacity: 1; } }
+.screen-in .final-figure .target-shape { animation: final-piece 520ms ease-out backwards; }
+.screen-in .final-figure .target-shape:nth-child(2) { animation-delay: 160ms; }
+.screen-in .final-figure .target-shape:nth-child(3) { animation-delay: 320ms; }
+.screen-in .final-figure .target-shape:nth-child(4) { animation-delay: 480ms; }
+@keyframes final-piece { from { transform: scale(0.6); opacity: 0; } }
+.app[data-decor="false"] :is(.final-rays, .final-figure .target-shape, .overlay-streak, .mechanic-demo .piece) { animation: none; }
+.final-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; width: min(100%, 300px); margin-top: 6px; }
+.final-stat { display: flex; flex-direction: column; align-items: center; gap: 3px; margin: 0; padding: 10px 4px; border: 1px solid rgba(157, 255, 106, 0.4); background: rgba(10, 13, 26, 0.72); font-size: 12px; color: var(--muted); }
+.final-stat b { display: inline-flex; align-items: center; gap: 6px; font: 600 21px/1.1 var(--font-tech); font-variant-numeric: tabular-nums; color: #caffb0; }
+.final-stat.final-stars { border-color: rgba(255, 201, 77, 0.5); }
+.final-stat.final-stars b { color: #ffe08a; }

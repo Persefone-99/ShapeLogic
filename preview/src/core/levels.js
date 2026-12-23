@@ -4,7 +4,7 @@
 // 'solution' lista los toques de la solución, en cualquier orden (una pieza vinculada se
 // lleva a su pareja: un toque por pareja). Mecánicas especiales (R2): fixed, links y colors
 // (ver level.js).
-import { parseLevel } from './level.js?v=a279411';
+import { parseLevel } from './level.js?v=26749c4';
 
 export const LEVEL_DEFS = [
   {

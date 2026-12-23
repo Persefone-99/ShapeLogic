@@ -10,10 +10,10 @@
 // avanza de etapa al formar la figura actual, sin reiniciar ni añadir piezas, y se gana al
 // formar la última. La derrota se declara cuando la figura actual ya no se puede formar: las
 // figuras completadas cuentan aunque después no se pueda seguir.
-import { clonePieces, pieceIdAt } from './grid.js?v=a279411';
-import { initialState } from './level.js?v=a279411';
-import { lockedIds, matchesTarget, removalGroup, removePiece } from './rules.js?v=a279411';
-import { isSolvable, solveSequence } from './solver.js?v=a279411';
+import { clonePieces, pieceIdAt } from './grid.js?v=26749c4';
+import { initialState } from './level.js?v=26749c4';
+import { lockedIds, matchesTarget, removalGroup, removePiece } from './rules.js?v=26749c4';
+import { isSolvable, solveSequence } from './solver.js?v=26749c4';
 
 export const STATUS = Object.freeze({ PLAYING: 'playing', WON: 'won', LOST: 'lost' });
 /** Oportunidades de cada intento de la campaña (R6.1). */

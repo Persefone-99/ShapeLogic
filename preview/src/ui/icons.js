@@ -65,6 +65,19 @@ export const FLAME_ICON = '<svg class="flame-icon" viewBox="0 0 20 24" aria-hidd
   + '<path class="fl-body" d="M10.5 1 16.5 9l1.5 6-3 6-5 2-5-2-3-6 2-5 2.5 2z"/><path class="fl-side" d="M10.5 1 16.5 9l1.5 6-3 6-5 2 3-8z"/>'
   + '<path class="fl-core" d="M10 12.5 13 17l-3 4-3-4z"/></svg>';
 
+/** Modalidades del reto diario (R6.4): cronómetro del contrarreloj y tres figuras encadenadas de la evolutiva. */
+export const CLOCK_ICON = svg('<path d="M12 6.5l5.7 3.3v6.4L12 21.5l-5.7-5.3V9.8z" stroke-linejoin="miter"/><path d="M12 10v4.2l2.6 1.6M9.5 2.5h5M12 2.5v4M18.2 5.2l1.8 1.8" stroke-linecap="square"/>');
+export const EVO_ICON = svg('<path d="M6 13.5l4 4-4 4-4-4zM18 13.5l4 4-4 4-4-4z" stroke-linejoin="miter"/><path d="M12 2l4.5 4.5L12 11 7.5 6.5z" fill="currentColor" stroke-linejoin="miter"/><path d="M8.5 10l-1.5 2M15.5 10l1.5 2"/>');
+
+/** Récord (R6.4): copa pequeña, rellena. */
+export const TROPHY_ICON = '<svg class="icon trophy-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false">'
+  + '<path d="M6 2.5h12V10l-3.5 4h-5L6 10z"/><path d="M10.7 14h2.6v4h-2.6zM7 18h10v3.5H7z"/>'
+  + '<path d="M6 5H2.8v2.5L6.5 11M18 5h3.2v2.5L17.5 11" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>';
+
+/** Ver un anuncio (R6.4) y reintentar gratis. */
+export const PLAY_ICON = '<svg class="icon play-icon" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><path d="M6 3l15 9-15 9z"/></svg>';
+export const RETRY_ICON = svg('<path d="M5 9a8 8 0 1 1-.9 5M4.5 3.5V9.5h6" stroke-linecap="square"/>');
+
 /** Fila de 3 estrellas con las `earned` primeras encendidas (HTML, decorativo: aria-hidden). */
 export const starsRow = (earned, className = 'stars') =>
   `<span class="${className}" data-stars="${earned}" aria-hidden="true">${[1, 2, 3].map((i) => `<span class="star${i <= earned ? ' is-on' : ''}">${STAR_ICON}</span>`).join('')}</span>`;

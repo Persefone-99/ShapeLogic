@@ -10,6 +10,13 @@
 // R4.1: también +10 Fragmentos, desde el menú (voluntario).
 // La ventana dice claramente que es una demostración, dura unos 3 s, se puede cancelar (sin
 // recompensa) y se puede usar tantas veces como se quiera. Sin banners ni anuncios automáticos.
+import { CHANCE_ICON, FRAGMENT_ICON, PLAY_ICON, SCAN_ICON, SHIELD_ICON } from './icons.js?v=26749c4';
+
+/** Icono de lo que da cada anuncio (R6.4). */
+const REWARD_ICONS = {
+  chance: CHANCE_ICON, 'daily-chances': CHANCE_ICON.repeat(3),
+  'ability:scanner': SCAN_ICON, 'ability:protection': SHIELD_ICON, fragments: FRAGMENT_ICON,
+};
 
 const TEXTS = {
   es: {
@@ -71,12 +78,14 @@ export class SimulatedRewardedAds {
     el.innerHTML = `
       <div class="overlay-card modal-card demo-ad-card">
         <p class="demo-ad-badge"></p>
+        <div class="demo-ad-stage" aria-hidden="true"><span class="demo-ad-play">${PLAY_ICON}</span><span class="demo-ad-prize">${REWARD_ICONS[placement] ?? ''}</span></div>
         <p class="overlay-title demo-ad-title"></p>
         <p class="overlay-text demo-ad-note"></p>
         <div class="demo-ad-bar" aria-hidden="true"><span class="demo-ad-fill"></span></div>
         <p class="demo-ad-left" aria-live="polite"></p>
         <button class="btn demo-ad-cancel" type="button"></button>
       </div>`;
+    el.dataset.placement = placement;
     const $ = (sel) => el.querySelector(sel);
     $('.demo-ad-badge').textContent = t.badge;
     $('.demo-ad-title').textContent = t.title.replace('{reward}', t.rewards[placement] ?? '—');

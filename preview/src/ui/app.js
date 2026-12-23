@@ -1,31 +1,31 @@
 // Controlador de la interfaz: pantallas (menú, niveles, partida, ajustes y final), progreso,
 // idioma y conexión de la lógica (Game) con el dibujo y los controles.
-import { Game, MAX_CHANCES, STATUS } from '../core/game.js?v=a279411';
+import { Game, MAX_CHANCES, STATUS } from '../core/game.js?v=26749c4';
 import {
   continueLevel, emptyProgress, isCampaignComplete, isUnlocked, levelState, recordCompletion,
-} from '../core/progress.js?v=a279411';
-import { attachPointerInput, cellFromPoint } from './input.js?v=a279411';
-import { fitGrid } from './layout.js?v=a279411';
-import { BoardView, buildShape, colorFor, fallSchedule, renderTarget, wait } from './renderer.js?v=a279411';
-import { levelFingerprint, migrateSavedGames, replayAttempt, restoreGame, serializeGame } from '../core/savegame.js?v=a279411';
-import { levelStars, maxStars, starsForErrors } from '../core/stars.js?v=a279411';
-import { attemptChances, DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=a279411';
-import { DAILY_LEVELS } from '../core/daily-levels.js?v=a279411';
-import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=a279411';
+} from '../core/progress.js?v=26749c4';
+import { attachPointerInput, cellFromPoint } from './input.js?v=26749c4';
+import { fitGrid } from './layout.js?v=26749c4';
+import { BoardView, buildShape, colorFor, fallSchedule, renderTarget, wait } from './renderer.js?v=26749c4';
+import { levelFingerprint, migrateSavedGames, replayAttempt, restoreGame, serializeGame } from '../core/savegame.js?v=26749c4';
+import { levelStars, maxStars, starsForErrors } from '../core/stars.js?v=26749c4';
+import { attemptChances, DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, rewardFor, starsForTime } from '../core/daily.js?v=26749c4';
+import { DAILY_LEVELS } from '../core/daily-levels.js?v=26749c4';
+import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=26749c4';
 import {
   createAbilityStore, createCosmeticsStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage, TIP_IDS,
-} from './storage.js?v=a279411';
-import { SilentAudio } from '../audio/engine.js?v=a279411';
-import { levelMechanics } from '../core/level.js?v=a279411';
-import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=a279411';
+} from './storage.js?v=26749c4';
+import { SilentAudio } from '../audio/engine.js?v=26749c4';
+import { levelMechanics } from '../core/level.js?v=26749c4';
+import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=26749c4';
 import {
   ABILITY_IDS, abilitiesUsableOn, addCharges, consumeCharge, devAbilities, grantInitialCharges, markIntroSeen, UNLOCK_LEVEL,
-} from '../core/abilities.js?v=a279411';
-import { abilityHint } from '../core/hints.js?v=a279411';
-import { ABILITY_ICONS, ANCHOR_ICON, CHANCE_ICON, colorMarkIcon, FLAME_ICON, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=a279411';
-import { NoRewardedAds } from './ads.js?v=a279411';
-import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=a279411';
-import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=a279411';
+} from '../core/abilities.js?v=26749c4';
+import { abilityHint } from '../core/hints.js?v=26749c4';
+import { ABILITY_ICONS, ANCHOR_ICON, CHANCE_ICON, colorMarkIcon, FLAME_ICON, FRAGMENT_ICON, linkIcon, PLAY_ICON, RETRY_ICON, CLOCK_ICON, EVO_ICON, STAR_ICON, starsRow, TROPHY_ICON } from './icons.js?v=26749c4';
+import { NoRewardedAds } from './ads.js?v=26749c4';
+import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=26749c4';
+import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=26749c4';
 
 // removeMs: desaparición de la pieza; fallCellMs: caída de una casilla (la duración crece con
 // la distancia elevada a FALL_EXPONENT: caída acelerada). Una caída de 8 casillas dura unos 310 ms.
@@ -128,10 +128,12 @@ const TEMPLATE = `
       <div class="overlay result-overlay" hidden>
         <div class="overlay-card">
           <p class="overlay-title"></p>
+          <p class="overlay-chances" aria-hidden="true" hidden>${`<span class="chance">${CHANCE_ICON}</span>`.repeat(MAX_CHANCES)}</p>
           <p class="overlay-stars" role="img" hidden></p>
-          <p class="overlay-note" hidden></p>
           <p class="overlay-text"></p>
           <p class="overlay-reward" hidden></p>
+          <p class="overlay-note" hidden></p>
+          <p class="overlay-streak" role="img" hidden>${FLAME_ICON}<b></b></p>
           <button class="btn btn-primary overlay-btn" type="button" hidden></button>
           <button class="btn overlay-alt-btn" type="button" hidden></button>
         </div>
@@ -142,36 +144,46 @@ const TEMPLATE = `
       <div class="overlay abilities-intro" role="dialog" data-i18n-aria="intro.title" hidden>
         <div class="overlay-card intro-card">
           <p class="overlay-title" data-i18n="intro.title"></p>
-          <p class="intro-line intro-scanner">${ABILITY_ICONS.scanner}<span data-i18n="intro.scanner"></span></p>
-          <p class="intro-line intro-protection">${ABILITY_ICONS.protection}<span data-i18n="intro.protection"></span></p>
+          <div class="intro-tiles">${ABILITY_IDS.map((id) => `
+            <p class="intro-line intro-${id}">${ABILITY_ICONS[id]}<b data-i18n="ability.${id}"></b><span data-i18n="intro.${id}"></span></p>`).join('')}
+          </div>
           <p class="overlay-text" data-i18n="intro.charges"></p>
           <button class="btn btn-primary intro-ok-btn" type="button" data-i18n="intro.ok"></button>
-        </div>
-      </div>
-      <div class="overlay daily-intro" role="dialog" data-i18n-aria="daily.title" hidden>
-        <div class="overlay-card intro-card daily-card">
-          <p class="overlay-title" data-i18n="daily.title"></p>
-          <p class="daily-date"></p>
-          <p class="overlay-text" data-i18n="daily.rules"></p>
-          <p class="daily-goals"></p>
-          <p class="daily-best" hidden></p>
-          <div class="daily-streak">
-            <p class="streak-line"><span class="streak-now">${FLAME_ICON}<span class="streak-now-text"></span></span><span class="streak-best"></span></p>
-            <div class="streak-week" role="list" data-i18n-aria="streak.week"></div>
-            <p class="streak-weekend" data-i18n="streak.weekend"></p>
-          </div>
-          <button class="btn btn-primary daily-start-btn" type="button" data-i18n="daily.start"></button>
         </div>
       </div>
       <div class="overlay mechanic-intro" role="dialog" hidden>
         <div class="overlay-card intro-card mechanic-card">
           <p class="overlay-title mechanic-title"></p>
+          <div class="mechanic-demo" aria-hidden="true"></div>
           <p class="intro-line mechanic-line"><span class="mechanic-icon" aria-hidden="true"></span><span class="mechanic-text"></span></p>
           <p class="color-legend" hidden>${['c', 'm', 'a', 'v'].map((c) => `<span class="legend-mark" data-color="${c}">${colorMarkIcon(c)}<span data-i18n="color.${c}"></span></span>`).join('')}</p>
           <button class="btn btn-primary mechanic-ok-btn" type="button" data-i18n="intro.ok"></button>
         </div>
       </div>
     </section>
+    <div class="overlay daily-intro" role="dialog" data-i18n-aria="daily.title" hidden>
+      <div class="overlay-card daily-card">
+        <div class="card-body">
+          <div class="daily-head">
+            <span class="daily-mode-icon" aria-hidden="true"></span>
+            <div class="daily-heading"><p class="overlay-title"></p><p class="daily-date"></p></div>
+            <span class="daily-kind" hidden></span>
+          </div>
+          <div class="daily-prizes" role="list" data-i18n-aria="daily.prizes"></div>
+          <p class="daily-bonus" hidden><span class="daily-bonus-gem" aria-hidden="true">${FRAGMENT_ICON}</span><b class="daily-bonus-n" aria-hidden="true">+5</b><span class="daily-bonus-text"></span></p>
+          <div class="daily-rule"><span class="daily-chances" role="img">${`<span class="chance">${CHANCE_ICON}</span>`.repeat(MAX_CHANCES)}</span><p class="overlay-text"></p></div>
+          <p class="daily-best" hidden></p>
+          <div class="daily-streak">
+            <div class="streak-line">
+              <span class="streak-now" role="img"><span class="streak-flame">${FLAME_ICON}</span><b class="streak-now-n"></b><span class="streak-now-text"></span></span>
+              <span class="streak-best" role="img">${TROPHY_ICON}<b class="streak-best-n"></b></span>
+            </div>
+            <div class="streak-week" role="list" data-i18n-aria="streak.week"></div>
+          </div>
+        </div>
+        <button class="btn btn-primary daily-start-btn" type="button" data-i18n="daily.start"></button>
+      </div>
+    </div>
     <p class="hint" data-i18n="game.hint"></p>
     <p class="ability-message" role="status" aria-live="polite" hidden></p>
     <div class="modal pause-modal" role="dialog" aria-modal="true" data-i18n-aria="pause.title" hidden>
@@ -235,10 +247,13 @@ const TEMPLATE = `
 
   <section class="screen final-screen" data-screen="final" hidden>
     <div class="menu-hero">
-      <div class="grid menu-art" aria-hidden="true"></div>
+      <div class="final-art" aria-hidden="true"><span class="final-rays"></span><div class="grid final-figure"></div></div>
       <h1 class="title" data-i18n="final.title"></h1>
       <p class="subtitle final-text"></p>
-      <p class="stars-total final-stars"><span class="stars-total-icon" aria-hidden="true">${STAR_ICON}</span><span class="stars-total-value"></span></p>
+      <div class="final-stats">
+        <p class="final-stat final-levels"><b class="final-levels-value"></b><span data-i18n="final.count"></span></p>
+        <p class="final-stat final-stars" role="img"><b><span class="stars-total-icon" aria-hidden="true">${STAR_ICON}</span><span class="stars-total-value"></span></b><span data-i18n="final.stars"></span></p>
+      </div>
     </div>
     <div class="menu-actions">
       <button class="btn btn-primary final-menu-btn" type="button" data-i18n="final.menu"></button>
@@ -369,9 +384,11 @@ export class App {
       menuStars: $('.menu-stars'), levelsStars: $('.levels-stars'), finalStars: $('.final-stars'),
       overlayStars: $('.overlay-stars'), overlayNote: $('.overlay-note'), overlayReward: $('.overlay-reward'),
       dailyBtn: $('.daily-btn'), dailySub: $('.daily-sub'), dailyTag: $('.daily-tag'), dailyTagText: $('.daily-tag-text'), dailyTagBonus: $('.daily-tag-bonus'), dailyFlame: $('.daily-flame'), dailyFlameN: $('.daily-flame-n'),
-      streakNow: $('.streak-now'), streakNowText: $('.streak-now-text'), streakBest: $('.streak-best'), streakWeek: $('.streak-week'),
+      streakNow: $('.streak-now'), streakNowN: $('.streak-now-n'), streakNowText: $('.streak-now-text'), streakBest: $('.streak-best'), streakBestN: $('.streak-best-n'), streakWeek: $('.streak-week'),
       confirmModal: $('.confirm-modal'), confirmStayBtn: $('.confirm-stay-btn'), confirmRestartBtn: $('.confirm-restart-btn'), dailyClock: $('.daily-clock'), dailyTime: $('.daily-time'),
-      dailyIntro: $('.daily-intro'), dailyDate: $('.daily-date'), dailyGoals: $('.daily-goals'), dailyBest: $('.daily-best'),
+      dailyIntro: $('.daily-intro'), dailyDate: $('.daily-date'), dailyPrizes: $('.daily-prizes'), dailyBest: $('.daily-best'),
+      dailyModeIcon: $('.daily-mode-icon'), dailyKind: $('.daily-kind'), dailyBonus: $('.daily-bonus'), dailyBonusText: $('.daily-bonus-text'), dailyChances: $('.daily-chances'),
+      overlayChances: $('.overlay-chances'), overlayStreak: $('.overlay-streak'), tipDemo: $('.mechanic-demo'), finalFigure: $('.final-figure'), finalLevels: $('.final-levels-value'),
       dailyStartBtn: $('.daily-start-btn'), dailyRules: $('.daily-intro .overlay-text'), dailyTitle: $('.daily-intro .overlay-title'),
       evoRow: $('.evo-row'), evoFigs: [...root.querySelectorAll('.evo-fig')], targetLabel: $('.target-area .label'),
       pauseBtn: $('.pause-btn'), levelInfo: $('.level-info'), levelNum: $('.level-num'), levelName: $('.level-name'),
@@ -842,12 +859,15 @@ export class App {
 
   showFinal() {
     this.#leaveGame();
+    renderTarget(this.els.finalFigure, this.levels[this.levels.length - 1]); // la figura del último nivel (R6.4)
     this.#renderFinal();
     this.showScreen('final');
   }
 
   #renderFinal() {
-    this.els.finalText.textContent = this.t(this.demo ? 'final.demoText' : 'final.text', { total: this.levels.length });
+    const total = this.levels.length;
+    this.els.finalText.textContent = this.t(this.demo ? 'final.demoText' : 'final.text', { total });
+    this.els.finalLevels.textContent = `${total}/${total}`; // esta pantalla solo aparece al superar el último nivel
     this.#renderStarsTotal(this.els.finalStars);
   }
 
@@ -1064,6 +1084,7 @@ export class App {
     const next = this.#canPlay() && this.els.intro.hidden && !this.daily
       ? levelMechanics(this.level).find((id) => !this.tips.has(id)) : undefined;
     this.els.tip.hidden = !next;
+    this.els.tipDemo.replaceChildren();
     if (!next) return;
     this.tipShown = next;
     const icons = { fixed: ANCHOR_ICON, colors: colorMarkIcon('c'), links: linkIcon(0) };
@@ -1074,6 +1095,7 @@ export class App {
     this.els.tipText.textContent = this.t(`tip.${next}.text`);
     this.els.tip.setAttribute('aria-label', this.t(`tip.${next}.title`));
     this.els.tipIcon.innerHTML = icons[next];
+    drawMechanicDemo(this.els.tipDemo, next);
     this.els.tipLegend.hidden = next !== 'colors';
     this.#hideBanner();
   }
@@ -1304,7 +1326,7 @@ export class App {
   #onExhausted({ silent = false } = {}) {
     if (!silent) this.audio.play('lose', { game: true });
     if (this.daily) return this.#onDailyExhausted();
-    this.showOverlay({ title: 'out.title', text: 'out.text', button: 'out.retry', alt: 'out.continue' },
+    this.showOverlay({ title: 'out.title', out: true, text: 'out.text', button: 'out.retry', alt: 'out.continue' },
       () => this.requestRestart(), () => this.requestContinue());
   }
 
@@ -1533,7 +1555,7 @@ export class App {
     if (this.daily) return this.#onDailyWin();
     const last = this.index === this.levels.length - 1;
     // Al desbloquear las habilidades, el mensaje lo dice sin retrasar el paso al siguiente nivel.
-    const text = last ? '' : this.justUnlocked ? 'win.unlocked' : this.justDaily ? 'win.unlockedDaily' : 'win.next';
+    const text = last ? '' : this.justUnlocked ? 'win.unlocked' : this.justDaily ? 'win.unlockedDaily' : '';
     this.justUnlocked = false;
     this.justDaily = false;
     const { earned = 3, before = 0 } = this.lastStars ?? {};
@@ -1559,8 +1581,8 @@ export class App {
   }
 
   /** Muestra el mensaje del tablero. Se guardan las claves de texto para traducirlo al cambiar de idioma. */
-  showOverlay({ title, text = '', button = '', alt = '', stars = 0, note = '', best = 0, showStars = false, params = {}, reward = 0 }, action = null, secondary = null) {
-    this.overlayKeys = { title, text, button, alt, stars, note, best, showStars, params, reward };
+  showOverlay({ title, text = '', button = '', alt = '', stars = 0, note = '', best = 0, showStars = false, params = {}, reward = 0, out = false, streak = 0 }, action = null, secondary = null) {
+    this.overlayKeys = { title, text, button, alt, stars, note, best, showStars, params, reward, out, streak };
     this.overlayAction = action;
     this.overlaySecondary = secondary;
     // Las estrellas se dibujan al mostrar el mensaje (su entrada escalonada solo se ve entonces).
@@ -1571,7 +1593,7 @@ export class App {
   }
 
   #renderOverlay() {
-    const { title, text, button, alt, stars, note, best, showStars, params, reward } = this.overlayKeys;
+    const { title, text, button, alt, stars, note, best, showStars, params, reward, out, streak } = this.overlayKeys;
     // Tiempos (claves …Ms) con el formato del idioma: «0:24,3» o «0:24.3».
     const p = { n: best };
     for (const [k, v] of Object.entries(params)) p[k.endsWith('Ms') ? k.slice(0, -2) : k] = k.endsWith('Ms') ? this.#time(v, true) : v;
@@ -1579,19 +1601,38 @@ export class App {
     const starsShown = Boolean(stars) || showStars;
     this.els.overlayStars.hidden = !starsShown;
     if (starsShown) this.els.overlayStars.setAttribute('aria-label', this.t('stars.of', { n: stars }));
-    this.els.overlayNote.textContent = note ? this.t(note, p) : '';
+    this.els.overlayNote.innerHTML = ['win.record', 'win.best', 'evo.record', 'evo.bestToday'].includes(note) ? TROPHY_ICON : '';
+    if (note) this.els.overlayNote.append(this.t(note, p));
+    this.els.overlayChances.hidden = !out;
+    // La racha acaba de subir (R6.4): la llama y los días seguidos.
+    this.els.overlayStreak.hidden = !streak;
+    this.els.overlayStreak.querySelector('b').textContent = streak ? String(streak) : '';
+    if (streak) this.els.overlayStreak.setAttribute('aria-label', this.t('streak.current', { n: streak }));
     this.els.overlayNote.hidden = !note;
     // Fragmentos ganados con el cristal de Refraction delante: «◆ +5 Fragmentos».
     this.els.overlayReward.innerHTML = reward ? FRAGMENT_ICON : '';
     if (reward) this.els.overlayReward.append(this.t('daily.reward', { n: reward }));
     this.els.overlayReward.hidden = !reward;
-    this.els.overlayAlt.textContent = alt ? this.t(alt) : '';
+    this.#overlayButton(this.els.overlayAlt, alt);
     this.els.overlayAlt.hidden = !alt;
     this.els.overlayTitle.textContent = this.t(title);
     this.els.overlayText.textContent = text ? this.t(text, p) : '';
     this.els.overlayText.hidden = !text;
-    this.els.overlayBtn.textContent = button ? this.t(button) : '';
+    this.els.overlayText.classList.toggle('is-time', text === 'daily.time');
+    this.#overlayButton(this.els.overlayBtn, button);
     this.els.overlayBtn.hidden = !button;
+  }
+
+  /** Botón del mensaje: el anuncio lleva el icono de reproducción y lo que da; el reintento gratuito, su flecha. */
+  #overlayButton(el, key) {
+    const ad = key === 'out.continue';
+    el.innerHTML = ad ? PLAY_ICON : key === 'out.retry' ? RETRY_ICON : '';
+    if (key) el.append(this.t(key));
+    el.classList.toggle('is-ad', ad);
+    if (ad) {
+      el.dataset.gain = `+${this.daily ? MAX_CHANCES : 1}`;
+      el.insertAdjacentHTML('beforeend', CHANCE_ICON);
+    } else delete el.dataset.gain;
   }
 
   hideOverlay() {
@@ -1662,11 +1703,11 @@ export class App {
     if (d.mode === 'evolution') return this.#onEvolutionEnd(false);
     if (d.adUsed) this.#endOfficial();
     if (d.live) {
-      this.showOverlay({ title: 'out.title', text: 'daily.outText', button: 'out.continue', alt: 'daily.endPractice' },
+      this.showOverlay({ title: 'out.title', out: true, text: 'daily.outText', button: 'out.continue', alt: 'daily.endPractice' },
         () => this.requestContinue(), () => this.endAndPractice());
     } else {
       this.showOverlay({
-        title: 'out.title', text: d.official ? 'daily.officialLost' : '', button: d.official ? 'daily.practice' : 'out.retry', alt: 'daily.menu',
+        title: 'out.title', out: true, text: d.official ? 'daily.officialLost' : '', button: d.official ? 'daily.practice' : 'out.retry', alt: 'daily.menu',
       }, () => this.requestRestart(), () => this.openMenu());
     }
   }
@@ -1748,7 +1789,7 @@ export class App {
     const level = (live && catalog.find((l) => l.id === attempt.challenge)) || catalog[i];
     this.daily = {
       day, mode: kind, level, times: level.times ?? null, base: live ? attempt.ms : 0, since: null, started: false, finished: false,
-      attemptReward: 0, bestBefore: this.dailyStore.get(day),
+      attemptReward: 0, streakUp: 0, bestBefore: this.dailyStore.get(day),
       official: kind === 'timed' && (live || attempt.status === 'none'), live, savedMs: 0,
       adUsed: live && attempt.ad, // anuncio de tres oportunidades ya usado en este intento
     };
@@ -1819,12 +1860,22 @@ export class App {
     if (this.daily?.live && this.daily.since !== null && this.#elapsed() - this.daily.savedMs >= 1000) this.#saveAttempt();
   }
 
+  /** Si el resultado que se acaba de registrar ha subido la racha, el mensaje del intento lo celebra (R6.4). */
+  #noteStreak(before) {
+    const { current } = this.dailyStore.streak(this.daily.day);
+    if (current > before) this.daily.streakUp = current;
+  }
+
   /** Racha actual, mejor racha y los siete días de la semana (R6.2). */
   #renderStreak() {
     const { current, best } = this.dailyStore.streak(this.daily.day);
     this.els.streakNow.classList.toggle('is-on', current > 0);
-    this.els.streakNowText.textContent = this.t('streak.current', { n: current });
-    this.els.streakBest.textContent = this.t('streak.best', { n: best });
+    this.els.streakNow.setAttribute('aria-label', this.t('streak.current', { n: current }));
+    this.els.streakNowN.textContent = String(current);
+    this.els.streakNowText.textContent = this.t(current === 1 ? 'streak.day' : 'streak.days');
+    this.els.streakBest.setAttribute('aria-label', this.t('streak.best', { n: best }));
+    this.els.streakBest.title = this.t('streak.best', { n: best });
+    this.els.streakBestN.textContent = String(best);
     this.els.streakWeek.replaceChildren(...this.dailyStore.week(this.daily.day).map((w) => {
       const [y, m, day] = w.day.split('-').map(Number);
       const name = (weekday) => new Intl.DateTimeFormat(this.lang, { weekday }).format(new Date(y, m - 1, day));
@@ -1833,8 +1884,8 @@ export class App {
       el.dataset.state = w.state;
       el.dataset.mode = w.mode;
       el.setAttribute('role', 'listitem');
-      el.setAttribute('aria-label', `${name('long')}: ${this.t(`streak.${w.state}`)}`);
-      el.innerHTML = `<span class="week-letter" aria-hidden="true">${name('narrow')}</span><span class="week-mark" aria-hidden="true">${w.state === 'star' ? STAR_ICON : ''}</span>`;
+      el.setAttribute('aria-label', `${name('long')}${w.mode === 'evolution' ? ` · ${this.t('evo.title')}` : ''}: ${this.t(`streak.${w.state}`)}`);
+      el.innerHTML = `<span class="week-letter" aria-hidden="true">${name('narrow')}${w.mode === 'evolution' ? EVO_ICON : ''}</span><span class="week-mark" aria-hidden="true">${w.state === 'star' ? STAR_ICON : ''}</span>`;
       return el;
     }));
   }
@@ -1842,30 +1893,53 @@ export class App {
   #renderDailyIntro() {
     if (!this.daily) return;
     this.#renderStreak();
-    const evolution = this.daily.mode === 'evolution';
-    this.els.dailyTitle.textContent = this.t(evolution ? 'evo.title' : 'daily.title');
-    this.els.dailyRules.textContent = this.t(evolution ? 'evo.rules' : this.daily.official ? 'daily.rules' : this.#practiceDue(this.daily.day) ? 'daily.rulesBonus' : 'daily.rulesPractice');
-    this.els.dailyIntro.dataset.dailyMode = this.daily.mode;
-    this.els.dailyDate.textContent = evolution ? this.#dailyDate() : `${this.t('daily.mode')} · ${this.#dailyDate()}`;
-    this.els.dailyStartBtn.textContent = this.t(evolution || (this.daily.official && !this.daily.live) ? 'daily.start' : this.daily.live ? 'daily.continue' : 'daily.practice');
-    const stored = this.dailyStore.get(this.daily.day);
+    const d = this.daily;
+    const evolution = d.mode === 'evolution';
+    const practice = !evolution && !d.official;
+    const due = practice && this.#practiceDue(d.day);
+    this.els.dailyIntro.dataset.dailyMode = d.mode;
+    this.els.dailyIntro.dataset.kind = evolution ? 'evolution' : practice ? 'practice' : 'official';
+    this.els.dailyModeIcon.innerHTML = evolution ? EVO_ICON : CLOCK_ICON;
+    this.els.dailyTitle.textContent = this.t(evolution ? 'evo.title' : 'daily.mode');
+    this.els.dailyIntro.setAttribute('aria-label', `${this.t('daily.title')} · ${this.els.dailyTitle.textContent}`);
+    this.els.dailyDate.textContent = this.#dailyDate();
+    this.els.dailyKind.hidden = evolution;
+    this.els.dailyKind.textContent = this.t(practice ? 'daily.practiceTag' : 'daily.officialTag');
+    this.els.dailyRules.textContent = this.t(evolution ? 'evo.rules' : practice ? 'daily.free' : 'daily.rules');
+    // Oportunidades reales del intento (uno retomado puede tener menos).
+    const chances = this.game.chances;
+    [...this.els.dailyChances.children].forEach((el, i) => el.classList.toggle('is-on', i < chances));
+    this.els.dailyChances.setAttribute('aria-label', this.t('chances.label', { n: chances, total: MAX_CHANCES }));
+    // Práctica: solo sus 5 Fragmentos, o que hoy ya no hay más.
+    this.els.dailyBonus.hidden = !practice;
+    this.els.dailyBonus.dataset.due = String(due);
+    this.els.dailyBonusText.textContent = this.t(due ? 'daily.rulesBonus' : 'daily.rulesPractice');
+    this.els.dailyStartBtn.textContent = this.t(practice ? 'daily.practice' : d.live ? 'daily.continue' : 'daily.start');
+    const stored = this.dailyStore.get(d.day);
     // Mejor resultado de hoy, si es de este reto.
-    const best = stored && stored.challenge === this.daily.level.id && stored.mode === this.daily.mode ? stored : null;
-    this.els.dailyBest.hidden = !best;
+    const best = stored && stored.challenge === d.level.id && stored.mode === d.mode ? stored : null;
+    this.els.dailyPrizes.hidden = practice;
     if (evolution) {
-      this.els.dailyGoals.textContent = this.t('evo.goals');
+      // Tres etapas encadenadas con el total de Fragmentos al llegar a cada una.
+      this.els.dailyPrizes.innerHTML = [1, 2, 3].map((n) => `<div class="prize stage${n <= (best?.bestStars ?? 0) ? ' is-done' : ''}" role="listitem" aria-label="${this.t('evo.prize', { stage: n, n: rewardFor(n) })}">`
+        + `<span class="stage-num">${n}</span><span class="prize-gain">${FRAGMENT_ICON}${rewardFor(n)}</span></div>`).join('');
+      this.els.dailyBest.hidden = !best;
       if (best) this.els.dailyBest.textContent = this.t('evo.best', { n: best.bestStars });
       return;
     }
-    const [t3, t2, t1] = this.daily.times.map((s) => this.#time(s * 1000));
-    // Cada límite en su propio bloque: al partirse la línea, ninguno queda cortado.
-    this.els.dailyGoals.innerHTML = this.t('daily.goals', { t3, t2, t1 }).split(' · ').map((goal) => `<span class="daily-goal-item">${goal}</span>`).join(' · ');
-    // Estado del intento oficial: disponible, en curso, resultado o terminado sin superar.
-    const { status, ms = 0 } = this.dailyStore.official(this.daily.day);
-    const key = status === 'none' || status === 'active' || status === 'won' ? status : 'over';
-    this.els.dailyBest.hidden = false;
-    this.els.dailyBest.dataset.official = key;
-    this.els.dailyBest.textContent = this.t(`daily.official.${key}`, { time: this.#time(ms, key === 'won'), stars: this.dailyStore.get(this.daily.day)?.bestStars ?? 0 });
+    // Los límites reales de este reto; retomado, los que ya no se alcanzan quedan apagados.
+    const reachable = starsForTime(this.#elapsed(), d.times);
+    this.els.dailyPrizes.innerHTML = practice ? '' : [3, 2, 1].map((stars) => {
+      const time = this.#time(d.times[3 - stars] * 1000);
+      return `<div class="prize${stars > reachable ? ' is-gone' : ''}" role="listitem" aria-label="${this.t('daily.prize', { stars, time, n: rewardFor(stars) })}">${starsRow(stars)}`
+        + `<span class="prize-time"><small>${this.t('daily.upTo')}</small> ${time}</span><span class="prize-gain">${FRAGMENT_ICON}+${rewardFor(stars)}</span></div>`;
+    }).join('');
+    // Estado del intento oficial: en curso, su resultado o terminado sin superar.
+    const { status, ms = 0 } = this.dailyStore.official(d.day);
+    const key = status === 'active' || status === 'won' ? status : 'over';
+    this.els.dailyBest.hidden = status === 'none';
+    this.els.dailyBest.dataset.official = status === 'none' ? 'none' : key;
+    this.els.dailyBest.textContent = status === 'none' ? '' : this.t(`daily.official.${key}`, { time: this.#time(ms, key === 'won'), stars: stored?.bestStars ?? 0 });
   }
 
   #elapsed() {
@@ -1892,6 +1966,7 @@ export class App {
   #resetClock(run) {
     const d = this.daily;
     d.attemptReward = 0;
+    d.streakUp = 0;
     d.bestBefore = this.dailyStore.get(d.day);
     if (d.mode === 'evolution') {
       d.finished = false;
@@ -1931,7 +2006,9 @@ export class App {
     this.root.dataset.daily = 'done';
     const ms = Math.round(d.base);
     const stars = starsForTime(ms, d.times);
+    const streak = this.dailyStore.streak(d.day).current;
     const out = d.live ? this.dailyStore.finish({ day: d.day, challenge: d.level.id, ms, stars }) : null;
+    this.#noteStreak(streak);
     d.live = false;
     this.lastDaily = { ms, stars, official: Boolean(out), reward: out?.reward ?? 0 };
     if (!out && this.#practiceDue(d.day)) {
@@ -1947,7 +2024,7 @@ export class App {
     this.lastDaily = null;
     const note = !official ? 'daily.practiceNote' : !stars ? 'daily.slow' : '';
     this.showOverlay({
-      title: 'daily.winTitle', text: 'daily.time', stars: official ? stars : 0, showStars: official, note, reward,
+      title: 'daily.winTitle', text: 'daily.time', stars: official ? stars : 0, showStars: official, note, reward, streak: this.daily.streakUp,
       params: { timeMs: ms }, button: official ? 'daily.practice' : 'daily.retry', alt: 'daily.menu',
     }, () => this.requestRestart(), () => this.openMenu());
   }
@@ -1973,7 +2050,9 @@ export class App {
   /** Figura formada: 1 estrella por figura; se registra solo la diferencia de Fragmentos. */
   #recordEvolution() {
     const d = this.daily;
+    const streak = this.dailyStore.streak(d.day).current;
     const out = this.dailyStore.record({ day: d.day, challenge: d.level.id, mode: 'evolution', stars: this.game.stage });
+    this.#noteStreak(streak);
     d.attemptReward += out.reward;
     this.fragments.daily(d.day, out.entry.fragments); // R4.1: al saldo, solo la diferencia
     if (this.game.status === STATUS.WON) {
@@ -2001,7 +2080,7 @@ export class App {
     const note = before && n > before ? 'evo.record' : before > n ? 'evo.bestToday' : '';
     const ad = !won && this.#canWatchDailyAd();
     this.showOverlay({
-      title: won ? 'evo.winTitle' : 'out.title', text: 'evo.formed', stars: n, showStars: true, note,
+      title: won ? 'evo.winTitle' : 'out.title', out: !won, streak: d.streakUp, text: 'evo.formed', stars: n, showStars: true, note,
       reward: d.attemptReward, params: { n, best: before }, button: won ? 'daily.retry' : 'out.retry', alt: ad ? 'out.continue' : 'daily.menu',
     }, () => this.requestRestart(), () => (ad ? this.requestContinue() : this.openMenu()));
   }
@@ -2046,6 +2125,37 @@ export class App {
     this.audio.setPaused(false);
     this.root.replaceChildren();
   }
+}
+
+// Demostraciones de las mecánicas (R6.4) con las piezas del propio juego: una fija que sostiene a
+// otra en el aire, el objetivo de dos colores con sus piezas y una pareja con el mismo símbolo.
+const cellsOf = (x, y, w, h) => Array.from({ length: w * h }, (_, i) => [x + (i % w), y + Math.floor(i / w)]);
+const MECHANIC_DEMOS = {
+  fixed: { width: 4, height: 3, pieces: [
+    { id: 'demo-1', index: 0, cells: cellsOf(1, 0, 2, 1) }, { id: 'demo-2', index: 1, fixed: true, cells: cellsOf(0, 1, 4, 1) }] },
+  colors: { width: 4, height: 2, colors: true, pieces: [
+    { id: 'demo-1', index: 0, color: 'c', cells: cellsOf(0, 0, 2, 2) }, { id: 'demo-2', index: 1, color: 'm', cells: cellsOf(2, 0, 2, 2) }] },
+  links: { width: 5, height: 2, pieces: [
+    { id: 'demo-1', index: 0, link: 'demo-3', cells: cellsOf(0, 0, 1, 2) }, { id: 'demo-2', index: 3, cells: cellsOf(1, 1, 3, 1) }, { id: 'demo-3', index: 4, link: 'demo-1', cells: cellsOf(4, 0, 1, 2) }] },
+};
+function drawMechanicDemo(el, id) {
+  const { width, height, pieces, colors } = MECHANIC_DEMOS[id];
+  const make = (className) => {
+    const grid = document.createElement('div');
+    grid.className = `grid ${className}`;
+    grid.style.aspectRatio = `${width} / ${height}`;
+    el.append(grid);
+    return grid;
+  };
+  el.dataset.demo = id;
+  const target = { cells: pieces.flatMap((p) => p.cells), colors: colors ? pieces.flatMap((p) => p.cells.map(() => p.color)) : null };
+  if (colors) {
+    renderTarget(make('demo-target'), { width, height, target });
+    el.insertAdjacentHTML('beforeend', '<span class="demo-equals"></span>');
+  }
+  const view = new BoardView(make('demo-board'));
+  view.setup({ width, height, pieces, target });
+  view.render(pieces);
 }
 
 function drawMenuArt(el) {

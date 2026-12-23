@@ -13,7 +13,7 @@
 // Al recuperar, la partida se reconstruye repitiendo las
 // eliminaciones desde el nivel original y se comprueba que coincide con lo guardado; así
 // un dato dañado o de una versión anterior del nivel nunca produce un tablero imposible.
-import { Game, MAX_CHANCES, STATUS } from './game.js?v=a279411';
+import { Game, MAX_CHANCES, STATUS } from './game.js?v=26749c4';
 
 export const SAVE_VERSION = 1;
 
