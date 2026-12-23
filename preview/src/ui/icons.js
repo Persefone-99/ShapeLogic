@@ -60,6 +60,11 @@ export const CHANCE_ICON = '<svg class="chance-icon" viewBox="0 0 16 24" aria-hi
   + '<path class="ch-body" d="M8 1.5 14.5 8v8L8 22.5 1.5 16V8z"/><path class="ch-facet" d="M8 1.5 5 9l3 13.5L11 9z"/>'
   + '<path class="ch-edge" d="M8 1.5 14.5 8v8L8 22.5 1.5 16V8zM1.5 8 5 9h6l3.5-1"/></svg>';
 
+/** Racha (R6.2): llama tallada en facetas, como los cristales de Refraction (colores en el CSS). */
+export const FLAME_ICON = '<svg class="flame-icon" viewBox="0 0 20 24" aria-hidden="true" focusable="false">'
+  + '<path class="fl-body" d="M10.5 1 16.5 9l1.5 6-3 6-5 2-5-2-3-6 2-5 2.5 2z"/><path class="fl-side" d="M10.5 1 16.5 9l1.5 6-3 6-5 2 3-8z"/>'
+  + '<path class="fl-core" d="M10 12.5 13 17l-3 4-3-4z"/></svg>';
+
 /** Fila de 3 estrellas con las `earned` primeras encendidas (HTML, decorativo: aria-hidden). */
 export const starsRow = (earned, className = 'stars') =>
   `<span class="${className}" data-stars="${earned}" aria-hidden="true">${[1, 2, 3].map((i) => `<span class="star${i <= earned ? ' is-on' : ''}">${STAR_ICON}</span>`).join('')}</span>`;

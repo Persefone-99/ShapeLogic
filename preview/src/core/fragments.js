@@ -4,7 +4,9 @@
 // - superar un nivel por primera vez: 5 Fragmentos;
 // - cada estrella adicional conseguida en ese nivel: 2 (3 estrellas = 5 + 2 + 2 = 9 por nivel);
 // - reto diario: 10, 20 o 30 según el mejor resultado del día (core/daily.js);
-// - anuncio recompensado voluntario: 10 (solo si se completa; al cancelar, nada).
+// - anuncio recompensado voluntario: 10 (solo si se completa; al cancelar, nada), con un máximo
+//   de 3 por día (R6.2). `adDays` guarda cuántos se han completado cada día junto al saldo, en la
+//   misma escritura; cada anuncio cuenta para el día en que se inició.
 // No hay compras con dinero real.
 //
 // Sin duplicados: el monedero no guarda un saldo suelto, sino lo ya pagado por cada nivel (en
@@ -23,13 +25,14 @@
 // Elementos retirados (R5.7): su compra se quita del monedero y el saldo, que es lo ganado menos
 // lo gastado, recupera exactamente lo pagado. Sin la compra no hay nada que devolver otra vez,
 // y lo ganado no cambia: no se duplica ninguna recompensa.
-import { MAX_STARS } from './stars.js?v=539a60a';
-import { DAILY_MAX } from './daily.js?v=539a60a';
+import { MAX_STARS } from './stars.js?v=e7e5f5d';
+import { DAILY_MAX } from './daily.js?v=e7e5f5d';
 
 export const FRAGMENTS_VERSION = 1;
 export const FIRST_CLEAR_REWARD = 5;
 export const STAR_REWARD = 2;
 export const AD_REWARD = 10;
+export const ADS_PER_DAY = 3; // solo los anuncios del menú (+10); los demás no tienen límite
 
 const isCount = (v) => Number.isInteger(v) && v >= 0;
 const clampStars = (s) => (Number.isInteger(s) ? Math.min(Math.max(s, 0), MAX_STARS) : 0);
@@ -41,7 +44,7 @@ export const levelValue = (stars) => {
 };
 
 export function emptyWallet() {
-  return { version: FRAGMENTS_VERSION, migrated: false, levels: {}, daily: {}, ads: 0, purchases: {} };
+  return { version: FRAGMENTS_VERSION, migrated: false, levels: {}, daily: {}, ads: 0, adDays: {}, purchases: {} };
 }
 
 /** Fragmentos ganados en total (niveles, retos diarios y anuncios). */
@@ -93,9 +96,18 @@ export function creditDaily(wallet, day, fragments) {
   return { wallet: { ...wallet, daily: { ...wallet.daily, [day]: next } }, amount };
 }
 
-/** Un anuncio recompensado completado. */
-export function creditAd(wallet) {
-  return { wallet: { ...wallet, ads: wallet.ads + 1 }, amount: AD_REWARD };
+/** Anuncios de +10 que quedan un día (0 a ADS_PER_DAY). */
+export const adsLeft = (wallet, day) => Math.max(0, ADS_PER_DAY - (wallet.adDays?.[day] ?? 0));
+
+/**
+ * Un anuncio recompensado completado, iniciado el día `day`; nada si ese día ya no quedan. Sin
+ * día (saldos de prueba), no cuenta para el límite.
+ */
+export function creditAd(wallet, day = null) {
+  if (day === null) return { wallet: { ...wallet, ads: wallet.ads + 1 }, amount: AD_REWARD };
+  if (!adsLeft(wallet, day)) return { wallet, amount: 0 };
+  const adDays = { ...wallet.adDays, [day]: (wallet.adDays?.[day] ?? 0) + 1 };
+  return { wallet: { ...wallet, ads: wallet.ads + 1, adDays }, amount: AD_REWARD };
 }
 
 /**
@@ -169,6 +181,15 @@ export function sanitizeWallet(raw) {
     else dropped = true;
   }
   const ads = isCount(raw.ads) ? raw.ads : (dropped = true, 0);
+  // Anuncios por día (R6.2; los monederos anteriores no los tienen: su saldo no cambia).
+  const adDays = {};
+  const rawAdDays = raw.adDays ?? {};
+  if (typeof rawAdDays === 'object' && !Array.isArray(rawAdDays)) {
+    for (const [day, n] of Object.entries(rawAdDays)) {
+      if (DAY.test(day) && isCount(n)) adDays[day] = Math.min(n, ADS_PER_DAY);
+      else dropped = true;
+    }
+  } else dropped = true;
   const migrated = raw.migrated === true;
   // Compras (R4.2; los monederos de R4.1 no las tienen). Una compra que deje el saldo en
   // negativo (datos alterados) se descarta, de la más reciente a la más antigua.
@@ -180,7 +201,7 @@ export function sanitizeWallet(raw) {
       else dropped = true;
     }
   } else dropped = true;
-  const wallet = { version: FRAGMENTS_VERSION, migrated, levels, daily, ads, purchases };
+  const wallet = { version: FRAGMENTS_VERSION, migrated, levels, daily, ads, adDays, purchases };
   for (const key of Object.keys(purchases).reverse()) {
     if (earned(wallet) - spent(wallet) >= 0) break;
     delete purchases[key];

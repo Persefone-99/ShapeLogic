@@ -15,7 +15,7 @@
 //
 // `solution`: piezas que se quitan en cada etapa (en cualquier orden dentro de la etapa).
 // Orden: de menos a más piezas.
-import { parseEvolution } from './level.js?v=539a60a';
+import { parseEvolution } from './level.js?v=e7e5f5d';
 
 export const EVOLUTION_DEFS = [
   {

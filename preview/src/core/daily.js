@@ -12,14 +12,18 @@
 //   resultados guardados siguen correspondiendo a su reto.
 // - Estrellas por tiempo según los límites del reto (por defecto 30, 60 y 90 s): 3, 2 o 1;
 //   por encima del último, se supera sin estrellas.
-// - Por día se guardan el mejor tiempo y la mejor puntuación.
+// - Por día se guardan el mejor tiempo y la mejor puntuación. Desde R6.2, en el contrarreloj solo
+//   cuenta el primer intento de cada día (intento oficial, `attempts`); los demás son de práctica
+//   y no se registran. La figura evolutiva no cambia.
+// - Racha (R6.2): días seguidos con al menos una estrella registrada. La actual se calcula con los
+//   días guardados (también los anteriores a R6.2); la mejor se guarda además aparte.
 // - Recompensa de Fragmentos (para la economía de R4, que aún no existe): 30, 20 o 10 según
 //   la mejor puntuación del día. Repetir el reto nunca la duplica: si se mejora la puntuación
 //   se registra solo la diferencia (p. ej., 10 y después 20 más al pasar de 1 a 3 estrellas),
 //   así que un día nunca da más de 30. Cada concesión queda anotada en un registro (ledger).
 
 export const DAILY_VERSION = 1;
-export const DAILY_UNLOCK_LEVEL = 15; // se accede desde el menú tras superar el nivel 15
+export const DAILY_UNLOCK_LEVEL = 8; // se accede desde el menú tras superar el nivel 8 (R6.2; antes, el 15)
 export const DAILY_REWARDS = Object.freeze({ 0: 0, 1: 10, 2: 20, 3: 30 });
 export const DAILY_MODES = Object.freeze(['timed', 'evolution']);
 export const DAILY_MAX = DAILY_REWARDS[3]; // Fragmentos como máximo por día
@@ -44,6 +48,9 @@ export function dayNumber(key) {
   const [, y, m, d] = DAY_RX.exec(key);
   return Math.round(Date.UTC(Number(y), Number(m) - 1, Number(d)) / 86400000);
 }
+
+/** Clave AAAA-MM-DD de un número de día (inversa de dayNumber). */
+export const dayFromNumber = (n) => new Date(n * 86400000).toISOString().slice(0, 10);
 
 const gcd = (a, b) => (b ? gcd(b, a % b) : a);
 
@@ -102,7 +109,99 @@ export function starsForTime(ms, times) {
 
 export const rewardFor = (stars) => DAILY_REWARDS[stars] ?? 0;
 
-export const emptyDaily = () => ({ days: {}, ledger: [] });
+export const emptyDaily = () => ({ days: {}, ledger: [], attempts: {}, bestStreak: 0 });
+
+// ---------- Intento oficial del contrarreloj (R6.2) ----------
+//
+// `attempts[día]`: { challenge, status, ms } y, mientras está en curso, el tablero (`removed`, las
+// piezas eliminadas en orden, y `fingerprint`, la huella del reto). Estados: 'active' (en curso;
+// se puede retomar durante el mismo día), 'won', 'lost' y 'abandoned' (reiniciado).
+
+export const ATTEMPT_STATUS = Object.freeze(['active', 'won', 'lost', 'abandoned']);
+
+/**
+ * Intento oficial de un día. Un contrarreloj superado antes de R6.2 (sin `attempts`) cuenta como
+ * intento oficial realizado.
+ * @returns {{ status: 'none' | 'active' | 'won' | 'lost' | 'abandoned', challenge?: string, ms?: number, removed?: string[], fingerprint?: string }}
+ */
+export function officialAttempt(state, day) {
+  if (Object.hasOwn(state.attempts, day)) return state.attempts[day];
+  const entry = state.days[day];
+  return entry?.mode === 'timed' ? { status: 'won', challenge: entry.challenge, ms: entry.bestMs } : { status: 'none' };
+}
+
+const withAttempt = (state, day, attempt) => ({ ...state, attempts: { ...state.attempts, [day]: attempt } });
+
+/** Empieza el intento oficial del día. Sin cambios si ya hay uno: nunca hay dos. */
+export function beginAttempt(state, { day, challenge, fingerprint }) {
+  if (officialAttempt(state, day).status !== 'none') return state;
+  return withAttempt(state, day, { challenge, status: 'active', ms: 0, removed: [], fingerprint });
+}
+
+/** Guarda el tiempo (que nunca retrocede) y el tablero de un intento en curso. */
+export function updateAttempt(state, day, { ms, removed }) {
+  const a = officialAttempt(state, day);
+  if (a.status !== 'active') return state;
+  return withAttempt(state, day, { ...a, ms: Math.max(a.ms, Math.round(ms)), removed: [...removed] });
+}
+
+/** Termina un intento en curso ('won', 'lost' o 'abandoned'). Ya terminado, no cambia. */
+export function closeAttempt(state, day, status, ms = 0) {
+  const a = officialAttempt(state, day);
+  if (a.status !== 'active') return state;
+  return withAttempt(state, day, { challenge: a.challenge, status, ms: Math.max(a.ms, Math.round(ms)) });
+}
+
+// ---------- Rachas y semana (R6.2) ----------
+
+const hasStar = (state, n) => (state.days[dayFromNumber(n)]?.bestStars ?? 0) > 0;
+
+/** Racha más larga de los días registrados. */
+export function longestStreak(state) {
+  let best = 0;
+  let run = 0;
+  let last = null;
+  for (const n of Object.keys(state.days).map(dayNumber).sort((a, b) => a - b)) {
+    if (!hasStar(state, n)) continue;
+    run = n - 1 === last ? run + 1 : 1;
+    last = n;
+    best = Math.max(best, run);
+  }
+  return best;
+}
+
+/**
+ * Racha a día de hoy: días seguidos con estrella hasta hoy o, si hoy aún no hay ninguna, hasta
+ * ayer (la racha sigue activa hasta que termine el día).
+ * @returns {{ current: number, best: number }}
+ */
+export function streakOf(state, today) {
+  let n = dayNumber(today);
+  if (!hasStar(state, n)) n -= 1;
+  let current = 0;
+  while (hasStar(state, n)) { current += 1; n -= 1; }
+  return { current, best: Math.max(state.bestStreak, longestStreak(state)) };
+}
+
+/**
+ * Los siete días (lunes a domingo) de la semana de `today`.
+ * `state`: 'star' (con estrella), 'failed' (jugado sin estrella), 'missed' (pasado sin jugar),
+ * 'open' (hoy, pendiente) o 'future'.
+ */
+export function weekOf(state, today) {
+  const now = dayNumber(today);
+  const monday = now - ((weekday(today) + 6) % 7);
+  return Array.from({ length: 7 }, (_, i) => {
+    const n = monday + i;
+    const day = dayFromNumber(n);
+    const attempt = officialAttempt(state, day).status;
+    const played = attempt !== 'none' && !(n === now && attempt === 'active');
+    return {
+      day, mode: dailyMode(day), today: n === now, stars: state.days[day]?.bestStars ?? 0,
+      state: hasStar(state, n) ? 'star' : played ? 'failed' : n < now ? 'missed' : n === now ? 'open' : 'future',
+    };
+  });
+}
 
 /** Total de Fragmentos registrados (para R4). */
 export const totalFragments = (state) => state.ledger.reduce((sum, e) => sum + e.amount, 0);
@@ -127,9 +226,11 @@ export function recordDaily(state, { day, challenge, mode = 'timed', ms, stars }
   if (timed) entry.bestMs = same ? Math.min(prev.bestMs, ms) : ms;
   Object.assign(entry, { bestStars, fragments: granted + reward });
   const next = {
+    ...state,
     days: { ...state.days, [day]: entry },
     ledger: reward ? [...state.ledger, { day, challenge, amount: reward }] : state.ledger,
   };
+  next.bestStreak = Math.max(state.bestStreak ?? 0, longestStreak(next));
   return {
     state: next,
     entry,
@@ -177,7 +278,24 @@ export function sanitizeDaily(raw) {
     if (ok) ledger.push({ day: e.day, challenge: e.challenge, amount: e.amount });
     else adjusted = true;
   }
-  return { state: { days, ledger }, issue: adjusted ? 'ajustado' : null };
+  // Intentos oficiales (R6.2; ausentes en los datos anteriores).
+  const attempts = {};
+  const rawAttempts = raw.attempts ?? {};
+  if (typeof rawAttempts === 'object' && !Array.isArray(rawAttempts)) {
+    for (const [day, a] of Object.entries(rawAttempts)) {
+      const ok = isDayKey(day) && a && typeof a === 'object' && typeof a.challenge === 'string'
+        && ATTEMPT_STATUS.includes(a.status) && isMs(a.ms);
+      if (!ok) { adjusted = true; continue; }
+      attempts[day] = { challenge: a.challenge, status: a.status, ms: a.ms };
+      if (a.status === 'active') {
+        attempts[day].removed = Array.isArray(a.removed) ? a.removed.filter((id) => typeof id === 'string') : [];
+        attempts[day].fingerprint = String(a.fingerprint ?? '');
+      }
+    }
+  } else adjusted = true;
+  const state = { days, ledger, attempts, bestStreak: isMs(raw.bestStreak) ? raw.bestStreak : 0 };
+  state.bestStreak = Math.max(state.bestStreak, longestStreak(state)); // reconstruida con el historial
+  return { state, issue: adjusted ? 'ajustado' : null };
 }
 
 export function parseDaily(text) {
@@ -189,7 +307,9 @@ export function parseDaily(text) {
   }
 }
 
-export const serializeDaily = (state) => JSON.stringify({ version: DAILY_VERSION, days: state.days, ledger: state.ledger });
+export const serializeDaily = (state) => JSON.stringify({
+  version: DAILY_VERSION, days: state.days, ledger: state.ledger, attempts: state.attempts, bestStreak: state.bestStreak,
+});
 
 /** «0:24» (o «0:24,3» con décimas; separador decimal del idioma). */
 export function formatTime(ms, { tenths = false, decimal = ',' } = {}) {

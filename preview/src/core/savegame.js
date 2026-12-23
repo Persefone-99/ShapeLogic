@@ -13,7 +13,7 @@
 // Al recuperar, la partida se reconstruye repitiendo las
 // eliminaciones desde el nivel original y se comprueba que coincide con lo guardado; así
 // un dato dañado o de una versión anterior del nivel nunca produce un tablero imposible.
-import { Game, MAX_CHANCES, STATUS } from './game.js?v=539a60a';
+import { Game, MAX_CHANCES, STATUS } from './game.js?v=e7e5f5d';
 
 export const SAVE_VERSION = 1;
 
@@ -117,6 +117,17 @@ export function restoreGame(level, data) {
   } catch {
     return { game: null, issue: 'dañado' };
   }
+}
+
+/**
+ * Tablero de un intento oficial guardado (R6.2): repite sus eliminaciones. null si el reto ha
+ * cambiado o los datos no son válidos (el tablero empieza de nuevo, pero no el cronómetro).
+ */
+export function replayAttempt(level, { fingerprint, removed }) {
+  if (fingerprint !== levelFingerprint(level)) return null;
+  const game = new Game(level);
+  for (const id of removed) if (!game.remove(id)) return null;
+  return game.status === STATUS.PLAYING ? game : null;
 }
 
 /**

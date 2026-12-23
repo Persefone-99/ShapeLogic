@@ -1,31 +1,31 @@
 // Controlador de la interfaz: pantallas (menú, niveles, partida, ajustes y final), progreso,
 // idioma y conexión de la lógica (Game) con el dibujo y los controles.
-import { Game, MAX_CHANCES, STATUS } from '../core/game.js?v=539a60a';
+import { Game, MAX_CHANCES, STATUS } from '../core/game.js?v=e7e5f5d';
 import {
   continueLevel, emptyProgress, isCampaignComplete, isUnlocked, levelState, recordCompletion,
-} from '../core/progress.js?v=539a60a';
-import { attachPointerInput, cellFromPoint } from './input.js?v=539a60a';
-import { fitGrid } from './layout.js?v=539a60a';
-import { BoardView, buildShape, colorFor, fallSchedule, renderTarget, wait } from './renderer.js?v=539a60a';
-import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=539a60a';
-import { levelStars, maxStars, starsForErrors } from '../core/stars.js?v=539a60a';
-import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=539a60a';
-import { DAILY_LEVELS } from '../core/daily-levels.js?v=539a60a';
-import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=539a60a';
+} from '../core/progress.js?v=e7e5f5d';
+import { attachPointerInput, cellFromPoint } from './input.js?v=e7e5f5d';
+import { fitGrid } from './layout.js?v=e7e5f5d';
+import { BoardView, buildShape, colorFor, fallSchedule, renderTarget, wait } from './renderer.js?v=e7e5f5d';
+import { levelFingerprint, migrateSavedGames, replayAttempt, restoreGame, serializeGame } from '../core/savegame.js?v=e7e5f5d';
+import { levelStars, maxStars, starsForErrors } from '../core/stars.js?v=e7e5f5d';
+import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=e7e5f5d';
+import { DAILY_LEVELS } from '../core/daily-levels.js?v=e7e5f5d';
+import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=e7e5f5d';
 import {
   createAbilityStore, createCosmeticsStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage, TIP_IDS,
-} from './storage.js?v=539a60a';
-import { SilentAudio } from '../audio/engine.js?v=539a60a';
-import { levelMechanics } from '../core/level.js?v=539a60a';
-import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=539a60a';
+} from './storage.js?v=e7e5f5d';
+import { SilentAudio } from '../audio/engine.js?v=e7e5f5d';
+import { levelMechanics } from '../core/level.js?v=e7e5f5d';
+import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=e7e5f5d';
 import {
   ABILITY_IDS, abilitiesUsableOn, addCharges, consumeCharge, devAbilities, grantInitialCharges, markIntroSeen, UNLOCK_LEVEL,
-} from '../core/abilities.js?v=539a60a';
-import { abilityHint } from '../core/hints.js?v=539a60a';
-import { ABILITY_ICONS, ANCHOR_ICON, CHANCE_ICON, colorMarkIcon, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=539a60a';
-import { NoRewardedAds } from './ads.js?v=539a60a';
-import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=539a60a';
-import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=539a60a';
+} from '../core/abilities.js?v=e7e5f5d';
+import { abilityHint } from '../core/hints.js?v=e7e5f5d';
+import { ABILITY_ICONS, ANCHOR_ICON, CHANCE_ICON, colorMarkIcon, FLAME_ICON, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=e7e5f5d';
+import { NoRewardedAds } from './ads.js?v=e7e5f5d';
+import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=e7e5f5d';
+import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=e7e5f5d';
 
 // removeMs: desaparición de la pieza; fallCellMs: caída de una casilla (la duración crece con
 // la distancia elevada a FALL_EXPONENT: caída acelerada). Una caída de 8 casillas dura unos 310 ms.
@@ -53,7 +53,7 @@ const TEMPLATE = `
         <span class="play-label"></span><span class="play-sub"></span>
       </button>
       <button class="btn daily-btn" type="button" hidden>
-        <span class="daily-label" data-i18n="menu.daily"></span><span class="daily-sub"></span>
+        <span class="daily-label"><span data-i18n="menu.daily"></span><span class="daily-flame" hidden>${FLAME_ICON}<span class="daily-flame-n"></span></span></span><span class="daily-sub"></span>
       </button>
       <button class="btn levels-btn" type="button" data-i18n="menu.levels"></button>
       <div class="menu-row">
@@ -67,7 +67,7 @@ const TEMPLATE = `
         <p class="stars-total menu-stars"><span class="stars-total-icon" aria-hidden="true">${STAR_ICON}</span><span class="stars-total-value"></span></p>
         <div class="menu-wallet">
           <p class="fragments-total menu-fragments"><span class="fragments-total-icon" aria-hidden="true">${FRAGMENT_ICON}</span><span class="fragments-value"></span></p>
-          <button class="fragments-ad-btn" type="button" hidden><span class="fragments-ad-play" aria-hidden="true">▶</span><span data-i18n="fragments.ad"></span></button>
+          <button class="fragments-ad-btn" type="button" hidden><span class="fragments-ad-play" aria-hidden="true">▶</span><span class="fragments-ad-text" data-i18n="fragments.ad"></span><span class="fragments-ad-left"></span></button>
         </div>
       </div>
       <p class="fragments-note" aria-live="polite" hidden></p>
@@ -90,6 +90,7 @@ const TEMPLATE = `
       <span class="legend-item"><span class="swatch is-completed"></span><span data-i18n="levels.completed"></span></span>
       <span class="legend-item"><span class="swatch is-available"></span><span data-i18n="levels.available"></span></span>
       <span class="legend-item"><span class="swatch is-locked"></span><span data-i18n="levels.locked"></span></span>
+      <span class="legend-item"><span class="swatch is-unlock is-daily"></span><span data-i18n="levels.legendDaily"></span></span>
       <span class="legend-item"><span class="swatch is-unlock"></span><span data-i18n="levels.legendAbilities"></span></span>
     </p>
   </section>
@@ -150,6 +151,11 @@ const TEMPLATE = `
           <p class="overlay-text" data-i18n="daily.rules"></p>
           <p class="daily-goals"></p>
           <p class="daily-best" hidden></p>
+          <div class="daily-streak">
+            <p class="streak-line"><span class="streak-now">${FLAME_ICON}<span class="streak-now-text"></span></span><span class="streak-best"></span></p>
+            <div class="streak-week" role="list" data-i18n-aria="streak.week"></div>
+            <p class="streak-weekend" data-i18n="streak.weekend"></p>
+          </div>
           <button class="btn btn-primary daily-start-btn" type="button" data-i18n="daily.start"></button>
         </div>
       </div>
@@ -171,6 +177,14 @@ const TEMPLATE = `
         <button class="btn pause-restart-btn" type="button" data-i18n="pause.restart"></button>
         <button class="btn pause-settings-btn" type="button" data-i18n="pause.settings"></button>
         <button class="btn pause-menu-btn" type="button" data-i18n="pause.menu"></button>
+      </div>
+    </div>
+    <div class="modal confirm-modal" role="alertdialog" aria-modal="true" data-i18n-aria="confirm.title" hidden>
+      <div class="overlay-card modal-card">
+        <p class="overlay-title" data-i18n="confirm.title"></p>
+        <p class="overlay-text" data-i18n="confirm.text"></p>
+        <button class="btn btn-primary confirm-stay-btn" type="button" data-i18n="confirm.stay"></button>
+        <button class="btn confirm-restart-btn" type="button" data-i18n="confirm.restart"></button>
       </div>
     </div>
   </section>
@@ -346,11 +360,13 @@ export class App {
       levelsBtn: $('.levels-btn'), settingsBtn: $('.settings-btn'),
       collectionBtn: $('.collection-btn'), collectionBackBtn: $('.collection-back-btn'),
       menuProgress: $('.menu-progress'), menuNotice: $('.menu-notice'),
-      menuFragments: $('.menu-fragments'), fragmentsValue: $('.fragments-value'), fragmentsAdBtn: $('.fragments-ad-btn'), fragmentsNote: $('.fragments-note'),
+      menuFragments: $('.menu-fragments'), fragmentsValue: $('.fragments-value'), fragmentsAdBtn: $('.fragments-ad-btn'), fragmentsAdText: $('.fragments-ad-text'), fragmentsAdLeft: $('.fragments-ad-left'), fragmentsNote: $('.fragments-note'),
       backBtn: $('.back-btn'), levelGrid: $('.level-grid'), levelsCount: $('.levels-count'),
       menuStars: $('.menu-stars'), levelsStars: $('.levels-stars'), finalStars: $('.final-stars'),
       overlayStars: $('.overlay-stars'), overlayNote: $('.overlay-note'), overlayReward: $('.overlay-reward'),
-      dailyBtn: $('.daily-btn'), dailySub: $('.daily-sub'), dailyClock: $('.daily-clock'), dailyTime: $('.daily-time'),
+      dailyBtn: $('.daily-btn'), dailySub: $('.daily-sub'), dailyFlame: $('.daily-flame'), dailyFlameN: $('.daily-flame-n'),
+      streakNow: $('.streak-now'), streakNowText: $('.streak-now-text'), streakBest: $('.streak-best'), streakWeek: $('.streak-week'),
+      confirmModal: $('.confirm-modal'), confirmStayBtn: $('.confirm-stay-btn'), confirmRestartBtn: $('.confirm-restart-btn'), dailyClock: $('.daily-clock'), dailyTime: $('.daily-time'),
       dailyIntro: $('.daily-intro'), dailyDate: $('.daily-date'), dailyGoals: $('.daily-goals'), dailyBest: $('.daily-best'),
       dailyStartBtn: $('.daily-start-btn'), dailyRules: $('.daily-intro .overlay-text'), dailyTitle: $('.daily-intro .overlay-title'),
       evoRow: $('.evo-row'), evoFigs: [...root.querySelectorAll('.evo-fig')], targetLabel: $('.target-area .label'),
@@ -399,7 +415,13 @@ export class App {
     on(this.els.overlayBtn, () => this.overlayAction?.());
     on(this.els.pauseBtn, () => this.pause());
     on(this.els.resumeBtn, () => this.resume());
-    on(this.els.pauseRestartBtn, () => { this.resume(); this.requestRestart(); });
+    on(this.els.pauseRestartBtn, () => {
+      if (this.daily?.live) return void this.requestRestart(); // pide confirmación sin reanudar el cronómetro
+      this.resume();
+      this.requestRestart();
+    });
+    on(this.els.confirmStayBtn, () => this.resume());
+    on(this.els.confirmRestartBtn, () => this.confirmRestart());
     on(this.els.pauseSettingsBtn, () => this.openSettings());
     on(this.els.pauseMenuBtn, () => this.openMenu());
     on(this.els.settingsBtn, () => this.openSettings());
@@ -433,6 +455,11 @@ export class App {
     for (const type of this.gestureEvents) doc.addEventListener(type, this.onGesture, { capture: true, passive: true });
     this.onVisibility = () => this.setPageHidden(doc.visibilityState === 'hidden');
     doc.addEventListener('visibilitychange', this.onVisibility);
+    // Intento oficial (R6.2): al cerrar o recargar se guarda el tiempo exacto.
+    this.onPageHide = () => this.#saveAttempt();
+    doc.defaultView.addEventListener('pagehide', this.onPageHide);
+    // Con el menú abierto al cambiar de día se renuevan el reto y los anuncios.
+    this.dayTimer = setInterval(() => this.#refreshDay(), 30000);
     // Sonido de los botones de la interfaz (los del tablero tienen los suyos). Las habilidades
     // suenan en useAbility: con su sonido propio si muestran una pista y con el clic si no.
     root.addEventListener('click', (e) => {
@@ -587,6 +614,12 @@ export class App {
     this.root.dataset.hidden = String(hidden);
     // Reto diario: al ocultarse, se pausa (y el cronómetro se detiene).
     if (hidden && this.daily?.since != null) this.pause();
+    if (!hidden) this.#refreshDay();
+  }
+
+  /** Menú abierto y día nuevo: se vuelve a dibujar. */
+  #refreshDay() {
+    if (this.screen === 'menu' && this.menuDay !== this.today()) this.#renderMenu();
   }
 
   // ---------- Pantallas ----------
@@ -621,6 +654,7 @@ export class App {
     this.paused = false;
     this.audio.setPaused(false);
     this.els.pauseModal.hidden = true;
+    this.els.confirmModal.hidden = true;
     this.root.dataset.paused = 'false';
     this.setBusy(false);
     this.#clearHint();
@@ -637,6 +671,7 @@ export class App {
   }
 
   #renderMenu() {
+    this.menuDay = this.today();
     const total = this.levels.length;
     const next = continueLevel(this.progress, total);
     const started = this.progress.completed > 0;
@@ -675,7 +710,12 @@ export class App {
     this.els.menuFragments.title = this.t('fragments.balance', { n });
     // Anuncio voluntario y discreto: solo si hay servicio de anuncios y fuera del modo prueba.
     this.els.fragmentsAdBtn.hidden = this.testMode || !this.ads.available;
-    this.els.fragmentsAdBtn.setAttribute('aria-label', this.t('fragments.adAria'));
+    // Máximo de 3 por día (R6.2): quedan N o, al llegar al límite, desactivado hasta mañana.
+    const left = this.fragments.adsLeft(this.today());
+    this.els.fragmentsAdBtn.disabled = !left;
+    this.els.fragmentsAdText.textContent = this.t(left ? 'fragments.ad' : 'fragments.adLimit');
+    this.els.fragmentsAdLeft.textContent = left ? this.t('fragments.adLeft', { n: left }) : '';
+    this.els.fragmentsAdBtn.setAttribute('aria-label', this.t(left ? 'fragments.adAria' : 'fragments.adLimitAria', { n: left }));
     if (gained) {
       this.els.menuFragments.classList.remove('is-gain');
       void this.els.menuFragments.offsetWidth; // reinicia la animación
@@ -694,19 +734,22 @@ export class App {
 
   /**
    * Anuncio recompensado voluntario desde el menú: +10 Fragmentos solo si se completa. Cancelado
-   * o fallido: nada. En modo prueba no se ofrece (el saldo real no cambia).
+   * o fallido: nada. En modo prueba no se ofrece (el saldo real no cambia). Máximo de 3 por día
+   * (R6.2): cuenta para el día en que se inicia, aunque termine después de medianoche.
    * @returns {Promise<number>} Fragmentos concedidos
    */
   async watchFragmentsAd() {
     if (this.testMode || this.adPending || !this.ads.available) return 0;
+    const day = this.today();
+    if (!this.fragments.adsLeft(day)) { this.#renderFragments(); return 0; }
     this.adPending = true;
     let ok = false;
     try { ok = await this.ads.show('fragments'); } catch { ok = false; } finally { this.adPending = false; }
-    const amount = ok ? this.fragments.ad() : 0;
+    const amount = ok ? this.fragments.ad(day) : 0;
     if (!this.els) return amount;
     // El aviso de los Fragmentos recuperados (una vez) deja sitio al resultado del anuncio.
     if (this.recovered || this.refunded) { this.recovered = 0; this.refunded = 0; this.#renderMenu(); }
-    if (amount) this.#showWalletNote('fragments.got', { n: amount }, 'ok');
+    if (amount) this.#showWalletNote(this.fragments.adsLeft(this.today()) ? 'fragments.got' : 'fragments.gotLast', { n: amount }, 'ok');
     else this.#showWalletNote('ad.cancelled', {}, 'warn');
     this.#renderFragments(amount > 0);
     return amount;
@@ -745,10 +788,12 @@ export class App {
         btn.dataset.stars = String(earned);
         btn.insertAdjacentHTML('beforeend', starsRow(earned, 'stars level-stars'));
       }
-      // El nivel 15 lleva un pequeño indicador: al superarlo se desbloquean las habilidades.
-      if (n === UNLOCK_LEVEL) {
-        btn.classList.add('unlocks-abilities');
-        btn.insertAdjacentHTML('beforeend', '<span class="unlock-badge" aria-hidden="true"></span>');
+      // Los niveles 8 y 15 llevan un pequeño indicador: al superarlos se desbloquean el reto
+      // diario (R6.2) y las habilidades.
+      if (n === UNLOCK_LEVEL || (n === DAILY_UNLOCK_LEVEL && !this.demo)) {
+        const daily = n === DAILY_UNLOCK_LEVEL;
+        btn.classList.add(daily ? 'unlocks-daily' : 'unlocks-abilities');
+        btn.insertAdjacentHTML('beforeend', `<span class="unlock-badge${daily ? ' is-daily' : ''}" aria-hidden="true"></span>`);
       }
       return btn;
     });
@@ -763,8 +808,9 @@ export class App {
   #renderLevelLabels() {
     for (const btn of this.els.levelGrid.querySelectorAll('.level-btn')) {
       const state = this.t(`levels.${btn.dataset.state}`);
-      const unlocks = Number(btn.dataset.level) === UNLOCK_LEVEL;
-      let label = this.t(unlocks ? 'levels.buttonUnlock' : 'levels.button', { n: btn.dataset.level, state });
+      const daily = btn.classList.contains('unlocks-daily');
+      const unlocks = daily || btn.classList.contains('unlocks-abilities');
+      let label = this.t(daily ? 'levels.buttonUnlockDaily' : unlocks ? 'levels.buttonUnlock' : 'levels.button', { n: btn.dataset.level, state });
       if (btn.dataset.state === 'completed') label += `. ${this.t('stars.of', { n: btn.dataset.stars })}`;
       btn.setAttribute('aria-label', label);
       if (unlocks) btn.title = label;
@@ -1049,6 +1095,13 @@ export class App {
     this.audio.setPaused(false);
     this.root.dataset.paused = 'false';
     this.els.pauseModal.hidden = true;
+    this.els.confirmModal.hidden = true;
+    // Intento oficial pausado al cambiar de día: solo se podía retomar durante el mismo día.
+    if (this.daily?.live && this.#dayChanged()) {
+      this.openDaily();
+      this.#showMessage('daily.expired', {}, 'warn');
+      return;
+    }
     if (this.daily?.started && !this.daily.finished && this.game.status === STATUS.PLAYING) this.#startClock();
   }
 
@@ -1071,9 +1124,12 @@ export class App {
   /** Encabezado: solo «Nivel N/100». El nombre aparece en el rótulo de entrada y en la etiqueta accesible. */
   #renderLevelInfo() {
     if (this.daily) {
-      const title = this.t('daily.title');
+      const practice = this.daily.mode === 'timed' && !this.daily.official;
+      const title = this.t(practice ? 'daily.practiceTag' : 'daily.title');
       const date = this.#dailyDate();
-      this.els.levelNum.textContent = title;
+      this.root.dataset.practice = String(practice);
+      // Contrarreloj (R6.2): el encabezado dice, en breve, si el intento es oficial o de práctica.
+      this.els.levelNum.textContent = this.daily.mode === 'timed' && !practice ? this.t('daily.officialTag') : title;
       this.els.levelName.textContent = date;
       this.els.levelInfo.setAttribute('aria-label', `${title} · ${date}`);
       this.els.levelInfo.title = date;
@@ -1134,6 +1190,14 @@ export class App {
    * de habilidades gastadas no se devuelven.
    */
   restart() {
+    // Reiniciar el intento oficial en curso lo termina; ganado, perdido o reiniciado, lo que sigue
+    // es práctica (R6.2). La interfaz lo confirma antes (requestRestart).
+    if (this.daily?.mode === 'timed') {
+      if (this.daily.live) this.dailyStore.endAttempt(this.daily.day, 'abandoned', this.#elapsed());
+      if (this.daily.started || this.daily.live) this.daily.official = false;
+      this.daily.live = false;
+      this.#renderLevelInfo();
+    }
     this.game.restart();
     if (!this.daily) this.games.set(this.level.id, null);
     this.view.setup(this.level);
@@ -1141,6 +1205,7 @@ export class App {
     // Reto diario: cada reinicio es un intento nuevo y el cronómetro vuelve a 0 (si ya había
     // empezado). En la figura evolutiva, vuelve a la primera figura.
     if (this.daily?.started) this.#resetClock(true);
+    else if (this.daily) { this.#resetClock(false); this.#renderDailyIntro(); }
     this.#renderEvolution();
   }
 
@@ -1263,10 +1328,29 @@ export class App {
     return ok && this.screen === 'game' && this.level === level;
   }
 
-  /** Reiniciar desde la interfaz (encabezado, pausa o derrota): siempre gratuito, sin anuncio. */
+  /**
+   * Reiniciar desde la interfaz (encabezado, pausa o derrota): siempre gratuito, sin anuncio. Con
+   * el intento oficial del contrarreloj en curso (R6.2) pide antes confirmación, con el tablero
+   * oculto y el cronómetro parado como en la pausa.
+   */
   requestRestart() {
     if (this.screen !== 'game' || this.adPending) return false;
+    if (this.daily?.live) {
+      this.pause();
+      this.els.pauseModal.hidden = true;
+      this.els.confirmModal.hidden = false;
+      this.els.confirmStayBtn.focus({ preventScroll: true });
+      return false;
+    }
     this.restart();
+    return true;
+  }
+
+  /** «Reiniciar» en la confirmación: termina el intento oficial y empieza una práctica. */
+  confirmRestart() {
+    if (!this.daily?.live || this.els.confirmModal.hidden) return false;
+    this.restart(); // antes de reanudar: el cronómetro del intento oficial ya no corre
+    this.resume();
     return true;
   }
 
@@ -1386,7 +1470,12 @@ export class App {
     // mide en el toque final (no espera a la animación).
     if (this.daily) {
       if (status === STATUS.WON) this.#finishDaily();
-      else if (status === STATUS.LOST) this.#stopClock();
+      else if (status === STATUS.LOST) {
+        this.#stopClock();
+        // Perder termina el intento oficial (R6.2).
+        if (this.daily.live) this.dailyStore.endAttempt(this.daily.day, 'lost', this.daily.base);
+        this.daily.live = false;
+      } else this.#saveAttempt();
       return;
     }
     if (status === STATUS.WON) {
@@ -1403,6 +1492,7 @@ export class App {
           this.store.save(this.progress);
           // Al superar el nivel 15 se desbloquean las habilidades (cargas iniciales, una vez).
           this.justUnlocked = this.#grantAbilities();
+          this.justDaily = n === DAILY_UNLOCK_LEVEL; // y al superar el 8, el reto diario (R6.2)
         }
       }
       // Fragmentos (R4.1): 5 la primera vez y 2 por cada estrella más; solo la diferencia con
@@ -1421,8 +1511,9 @@ export class App {
     if (this.daily) return this.#onDailyWin();
     const last = this.index === this.levels.length - 1;
     // Al desbloquear las habilidades, el mensaje lo dice sin retrasar el paso al siguiente nivel.
-    const text = last ? '' : this.justUnlocked ? 'win.unlocked' : 'win.next';
+    const text = last ? '' : this.justUnlocked ? 'win.unlocked' : this.justDaily ? 'win.unlockedDaily' : 'win.next';
     this.justUnlocked = false;
+    this.justDaily = false;
     const { earned = 3, before = 0 } = this.lastStars ?? {};
     this.lastStars = null;
     // Nota breve: nuevo récord (si mejora un resultado anterior) o el mejor resultado, si es mayor.
@@ -1442,9 +1533,10 @@ export class App {
     if (!silent) this.audio.play('lose', { game: true });
     // Figura evolutiva: las figuras formadas cuentan; reintentar (gratis) o volver al menú.
     if (this.daily?.mode === 'evolution') return this.#onEvolutionEnd(false);
-    // Reto diario: reintentar (gratis) o volver al menú.
+    // Contrarreloj: practicar (gratis) o volver al menú.
     if (this.daily) {
-      this.showOverlay({ title: 'lose.title', text: 'lose.text', button: 'lose.retry', alt: 'daily.menu' }, () => this.requestRestart(), () => this.openMenu());
+      const { official } = this.daily;
+      this.showOverlay({ title: 'lose.title', text: official ? 'daily.officialLost' : 'lose.text', button: official ? 'daily.practice' : 'lose.retry', alt: 'daily.menu' }, () => this.requestRestart(), () => this.openMenu());
       return;
     }
     // Campaña: solo con una partida guardada en derrota antes de R6.1 (ahora el tablero nunca queda
@@ -1495,9 +1587,9 @@ export class App {
     this.overlayKeys = null;
   }
 
-  // ---------- Reto diario contrarreloj (R3.2) ----------
+  // ---------- Reto diario contrarreloj (R3.2; intento oficial y rachas, R6.2) ----------
 
-  /** Se accede tras superar el nivel 15 (en modo prueba, siempre). */
+  /** Se accede tras superar el nivel 8 (en modo prueba, siempre). */
   #dailyUnlocked() {
     return this.testMode || this.progress.completed >= DAILY_UNLOCK_LEVEL;
   }
@@ -1511,7 +1603,20 @@ export class App {
     return new Intl.DateTimeFormat(this.lang, { day: 'numeric', month: 'long' }).format(new Date(y, m - 1, d));
   }
 
-  /** Botón del menú: bloqueado hasta el nivel 15; si no, el resultado de hoy o «nuevo reto». */
+  /** ¿Ha cambiado el día desde que se abrió el reto? (En modo prueba no caduca.) */
+  #dayChanged() {
+    return !this.testMode && this.daily.day !== this.today();
+  }
+
+  /** Guarda el tiempo y el tablero del intento oficial en curso. */
+  #saveAttempt() {
+    const d = this.daily;
+    if (!d?.live || !d.started) return;
+    d.savedMs = this.#elapsed();
+    this.dailyStore.saveAttempt(d.day, { ms: d.savedMs, removed: this.game.removed });
+  }
+
+  /** Botón del menú: bloqueado hasta el nivel 8; si no, el resultado de hoy o el reto disponible. */
   #renderDailyButton() {
     const btn = this.els.dailyBtn;
     btn.hidden = this.demo;
@@ -1520,16 +1625,21 @@ export class App {
     const today = unlocked ? this.dailyStore.get(this.today()) : null;
     btn.disabled = !unlocked;
     btn.classList.toggle('is-locked', !unlocked);
-    btn.dataset.state = !unlocked ? 'locked' : today ? 'done' : 'new';
     const mode = unlocked ? this.#todayChallenge().mode : 'timed';
+    // Contrarreloj: el intento oficial puede estar en curso o haber terminado sin superarse.
+    const official = unlocked && mode === 'timed' && !today ? this.dailyStore.official(this.today()).status : 'none';
+    btn.dataset.state = !unlocked ? 'locked' : official === 'active' ? 'active' : today || official !== 'none' ? 'done' : 'new';
     btn.dataset.dailyMode = mode;
+    const streak = unlocked ? this.dailyStore.streak(this.today()).current : 0;
+    this.els.dailyFlame.hidden = !streak;
+    this.els.dailyFlameN.textContent = streak ? String(streak) : '';
     const sub = !unlocked ? this.t('daily.locked', { n: DAILY_UNLOCK_LEVEL })
-      : !today ? this.t(mode === 'evolution' ? 'evo.new' : 'daily.new')
+      : !today ? this.t(mode === 'evolution' ? 'evo.new' : official === 'none' ? 'daily.new' : official === 'active' ? 'daily.active' : 'daily.over')
         : today.mode === 'evolution' ? this.t('evo.today', { stars: today.bestStars })
           : today.bestStars ? this.t('daily.today', { stars: today.bestStars, time: this.#time(today.bestMs) })
             : this.t('daily.todaySolved', { time: this.#time(today.bestMs) });
     this.els.dailySub.textContent = sub;
-    btn.setAttribute('aria-label', `${this.t('menu.daily')} · ${sub}`);
+    btn.setAttribute('aria-label', `${this.t('menu.daily')} · ${sub}${streak ? ` · ${this.t('streak.current', { n: streak })}` : ''}`);
   }
 
   /** Reto de hoy: contrarreloj de lunes a viernes y figura evolutiva el fin de semana. */
@@ -1542,6 +1652,11 @@ export class App {
    * contrarreloj N; ?evo=N: la figura evolutiva N). Contrarreloj: el tablero queda oculto hasta
    * pulsar «Empezar», que pone en marcha el cronómetro. Figura evolutiva: las tres figuras y el
    * tablero se ven desde el principio, bajo la explicación; sin cronómetro.
+   *
+   * Contrarreloj (R6.2): el primer intento del día es el oficial. Si está en curso, se recupera su
+   * tablero y su tiempo (parado hasta «Continuar»); si ya terminó, el reto se abre como práctica.
+   * `official`: el intento que se juega (o se acaba de jugar) es el oficial; `live`: además está
+   * en curso y guardado.
    */
   openDaily(index = null, mode = null) {
     if (this.demo || !this.#dailyUnlocked() || !this.dailyLevels.length) return false;
@@ -1556,17 +1671,21 @@ export class App {
       : kind === 'evolution' ? evolutionIndex(day, catalog.length) : dailyIndex(day, catalog.length);
     const i = Number.isInteger(index) && index >= 0 && index < catalog.length ? index : fallback;
     this.#leaveGame();
-    const level = catalog[i];
+    const attempt = kind === 'timed' ? this.dailyStore.official(day) : { status: 'none' };
+    const live = attempt.status === 'active';
+    const level = (live && catalog.find((l) => l.id === attempt.challenge)) || catalog[i];
     this.daily = {
-      day, mode: kind, level, times: level.times ?? null, base: 0, since: null, started: false, finished: false,
+      day, mode: kind, level, times: level.times ?? null, base: live ? attempt.ms : 0, since: null, started: false, finished: false,
       attemptReward: 0, bestBefore: this.dailyStore.get(day),
+      official: kind === 'timed' && (live || attempt.status === 'none'), live, savedMs: 0,
     };
     this.root.dataset.mode = 'daily';
     this.root.dataset.dailyMode = kind;
     this.root.dataset.daily = 'ready';
     this.root.dataset.dailyChallenge = level.id;
-    this.game = new Game(level);
-    this.root.dataset.resumed = 'false';
+    const resumed = live ? replayAttempt(level, attempt) : null;
+    this.game = resumed ?? new Game(level);
+    this.root.dataset.resumed = String(Boolean(resumed));
     this.#renderLevelInfo();
     renderTarget(this.els.target, level);
     const evolution = kind === 'evolution';
@@ -1584,25 +1703,72 @@ export class App {
     this.showScreen('game');
     this.layout();
     this.els.dailyStartBtn.focus({ preventScroll: true });
-    if (!evolution) this.clockTimer = setInterval(() => this.#renderClock(), 200);
+    if (!evolution) this.clockTimer = setInterval(() => this.#tick(), 200);
     return true;
   }
 
-  /** «Empezar»: muestra el tablero y pone en marcha el cronómetro. */
+  /** «Empezar», «Continuar» o «Practicar»: muestra el tablero y pone en marcha el cronómetro. */
   startDaily() {
-    if (!this.daily || this.daily.started) return false;
+    if (!this.daily || this.daily.started || this.paused) return false;
+    if (this.daily.mode === 'timed') return this.#startTimed();
     this.els.dailyIntro.hidden = true;
     this.#resetClock(true);
     return true;
   }
 
+  #startTimed() {
+    const d = this.daily;
+    // La tarjeta quedó abierta hasta otro día, o el intento cambió en otra pestaña: se vuelve a abrir.
+    const { status } = this.dailyStore.official(d.day);
+    const stale = d.official && status !== (d.live ? 'active' : 'none');
+    if (this.#dayChanged() || stale) {
+      this.openDaily();
+      return false;
+    }
+    if (d.official && !d.live) {
+      d.live = this.dailyStore.begin({ day: d.day, challenge: d.level.id, fingerprint: levelFingerprint(d.level) });
+    }
+    this.els.dailyIntro.hidden = true;
+    d.started = true;
+    this.#startClock();
+    return true;
+  }
+
+  /** Cronómetro en pantalla; el del intento oficial se guarda cada segundo. */
+  #tick() {
+    this.#renderClock();
+    if (this.daily?.live && this.daily.since !== null && this.#elapsed() - this.daily.savedMs >= 1000) this.#saveAttempt();
+  }
+
+  /** Racha actual, mejor racha y los siete días de la semana (R6.2). */
+  #renderStreak() {
+    const { current, best } = this.dailyStore.streak(this.daily.day);
+    this.els.streakNow.classList.toggle('is-on', current > 0);
+    this.els.streakNowText.textContent = this.t('streak.current', { n: current });
+    this.els.streakBest.textContent = this.t('streak.best', { n: best });
+    this.els.streakWeek.replaceChildren(...this.dailyStore.week(this.daily.day).map((w) => {
+      const [y, m, day] = w.day.split('-').map(Number);
+      const name = (weekday) => new Intl.DateTimeFormat(this.lang, { weekday }).format(new Date(y, m - 1, day));
+      const el = document.createElement('span');
+      el.className = `week-day${w.today ? ' is-today' : ''}`;
+      el.dataset.state = w.state;
+      el.dataset.mode = w.mode;
+      el.setAttribute('role', 'listitem');
+      el.setAttribute('aria-label', `${name('long')}: ${this.t(`streak.${w.state}`)}`);
+      el.innerHTML = `<span class="week-letter" aria-hidden="true">${name('narrow')}</span><span class="week-mark" aria-hidden="true">${w.state === 'star' ? STAR_ICON : ''}</span>`;
+      return el;
+    }));
+  }
+
   #renderDailyIntro() {
     if (!this.daily) return;
+    this.#renderStreak();
     const evolution = this.daily.mode === 'evolution';
     this.els.dailyTitle.textContent = this.t(evolution ? 'evo.title' : 'daily.title');
-    this.els.dailyRules.textContent = this.t(evolution ? 'evo.rules' : 'daily.rules');
+    this.els.dailyRules.textContent = this.t(evolution ? 'evo.rules' : this.daily.official ? 'daily.rules' : 'daily.rulesPractice');
     this.els.dailyIntro.dataset.dailyMode = this.daily.mode;
-    this.els.dailyDate.textContent = this.#dailyDate();
+    this.els.dailyDate.textContent = evolution ? this.#dailyDate() : `${this.t('daily.mode')} · ${this.#dailyDate()}`;
+    this.els.dailyStartBtn.textContent = this.t(evolution || (this.daily.official && !this.daily.live) ? 'daily.start' : this.daily.live ? 'daily.continue' : 'daily.practice');
     const stored = this.dailyStore.get(this.daily.day);
     // Mejor resultado de hoy, si es de este reto.
     const best = stored && stored.challenge === this.daily.level.id && stored.mode === this.daily.mode ? stored : null;
@@ -1613,8 +1779,14 @@ export class App {
       return;
     }
     const [t3, t2, t1] = this.daily.times.map((s) => this.#time(s * 1000));
-    this.els.dailyGoals.textContent = this.t('daily.goals', { t3, t2, t1 });
-    if (best) this.els.dailyBest.textContent = this.t('daily.best', { time: this.#time(best.bestMs, true), stars: best.bestStars });
+    // Cada límite en su propio bloque: al partirse la línea, ninguno queda cortado.
+    this.els.dailyGoals.innerHTML = this.t('daily.goals', { t3, t2, t1 }).split(' · ').map((goal) => `<span class="daily-goal-item">${goal}</span>`).join(' · ');
+    // Estado del intento oficial: disponible, en curso, resultado o terminado sin superar.
+    const { status, ms = 0 } = this.dailyStore.official(this.daily.day);
+    const key = status === 'none' || status === 'active' || status === 'won' ? status : 'over';
+    this.els.dailyBest.hidden = false;
+    this.els.dailyBest.dataset.official = key;
+    this.els.dailyBest.textContent = this.t(`daily.official.${key}`, { time: this.#time(ms, key === 'won'), stars: this.dailyStore.get(this.daily.day)?.bestStars ?? 0 });
   }
 
   #elapsed() {
@@ -1633,6 +1805,7 @@ export class App {
     const d = this.daily;
     if (!d || d.mode !== 'timed') return;
     if (d.since !== null) { d.base = this.#elapsed(); d.since = null; }
+    this.#saveAttempt();
     this.#renderClock();
   }
 
@@ -1667,7 +1840,10 @@ export class App {
     this.els.dailyClock.setAttribute('aria-label', this.t('daily.timerLabel', { time: this.#time(ms) }));
   }
 
-  /** Reto superado: tiempo, estrellas, mejor resultado del día y Fragmentos (sin duplicar). */
+  /**
+   * Reto superado. Intento oficial: se registran el tiempo, las estrellas y los Fragmentos.
+   * Práctica: solo se muestra el tiempo.
+   */
   #finishDaily() {
     this.#stopClock();
     const d = this.daily;
@@ -1675,19 +1851,20 @@ export class App {
     this.root.dataset.daily = 'done';
     const ms = Math.round(d.base);
     const stars = starsForTime(ms, d.times);
-    const out = this.dailyStore.record({ day: d.day, challenge: d.level.id, ms, stars });
-    this.lastDaily = { ms, stars, ...out };
-    this.fragments.daily(d.day, out.entry.fragments); // R4.1: al saldo, solo la diferencia
+    const out = d.live ? this.dailyStore.finish({ day: d.day, challenge: d.level.id, ms, stars }) : null;
+    d.live = false;
+    this.lastDaily = { ms, stars, official: Boolean(out), reward: out?.reward ?? 0 };
+    if (out) this.fragments.daily(d.day, out.entry.fragments); // R4.1: al saldo, solo la diferencia
   }
 
   #onDailyWin() {
     if (this.daily.mode === 'evolution') return this.#onEvolutionEnd(true);
-    const { ms, stars, entry, previous, newBestTime, reward } = this.lastDaily;
+    const { ms, stars, official, reward } = this.lastDaily;
     this.lastDaily = null;
-    const note = !stars ? 'daily.slow' : previous && newBestTime ? 'daily.record' : previous ? 'daily.bestToday' : '';
+    const note = !official ? 'daily.practiceNote' : !stars ? 'daily.slow' : '';
     this.showOverlay({
-      title: 'daily.winTitle', text: 'daily.time', stars, showStars: true, note, reward,
-      params: { timeMs: ms, bestMs: entry.bestMs }, button: 'daily.retry', alt: 'daily.menu',
+      title: 'daily.winTitle', text: 'daily.time', stars: official ? stars : 0, showStars: official, note, reward,
+      params: { timeMs: ms }, button: official ? 'daily.practice' : 'daily.retry', alt: 'daily.menu',
     }, () => this.requestRestart(), () => this.openMenu());
   }
 
@@ -1744,8 +1921,10 @@ export class App {
   #endDaily() {
     clearInterval(this.clockTimer);
     if (!this.daily) return;
+    this.#saveAttempt(); // salir no termina el intento oficial: se retoma durante el mismo día
     this.daily = null;
     this.root.dataset.mode = 'campaign';
+    delete this.root.dataset.practice;
     delete this.root.dataset.daily;
     delete this.root.dataset.dailyChallenge;
     delete this.root.dataset.dailyMode;
@@ -1765,6 +1944,8 @@ export class App {
     clearTimeout(this.messageTimer);
     clearTimeout(this.bannerTimer);
     clearInterval(this.clockTimer);
+    clearInterval(this.dayTimer);
+    this.root.ownerDocument.defaultView?.removeEventListener('pagehide', this.onPageHide);
     this.detachInput();
     this.detachBackdrop();
     this.resizeObserver.disconnect();

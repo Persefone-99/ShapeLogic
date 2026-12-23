@@ -893,6 +893,8 @@ html { background: var(--bg); }
 }
 .unlock-badge { position: absolute; top: 4px; left: 4px; width: 7px; height: 7px; }
 .swatch.is-unlock { width: 9px; height: 9px; border: none; }
+/* El nivel 8 desbloquea el reto diario (R6.2): indicador ámbar y magenta, los colores de su botón. */
+.unlock-badge.is-daily, .swatch.is-unlock.is-daily { background: linear-gradient(135deg, var(--protect) 0 50%, var(--magenta) 50% 100%); }
 
 /* Móviles estrechos (≤ 360 px): márgenes laterales menores para que los tableros 8×8
    tengan casillas más grandes. */
@@ -1159,6 +1161,11 @@ html { background: var(--bg); }
 .fragments-ad-btn[hidden] { display: none; }
 .fragments-ad-btn:hover, .fragments-ad-btn:focus-visible { color: #fff; border-color: rgba(178, 123, 255, 0.7); background: rgba(178, 123, 255, 0.14); }
 .fragments-ad-play { font-size: 11px; opacity: 0.8; }
+/* Límite diario (R6.2): cuántos quedan, atenuado; al llegar a 3, desactivado hasta mañana. */
+.fragments-ad-left { font-family: var(--font-ui); font-weight: 400; letter-spacing: 0.02em; color: #a9b4d6; }
+.fragments-ad-left:empty { display: none; }
+.fragments-ad-btn:disabled { cursor: default; color: var(--muted); border-style: dashed; border-color: rgba(178, 123, 255, 0.22); background: none; }
+.fragments-ad-btn:disabled .fragments-ad-play { display: none; }
 /* Resultado del anuncio, debajo del saldo y fuera del flujo: no desplaza el menú. */
 .menu-status { position: relative; }
 .fragments-note { position: absolute; top: calc(100% + 4px); left: 50%; transform: translateX(-50%); margin: 0; white-space: nowrap; font-size: 12px; color: #c8b6ff; }
@@ -1224,6 +1231,44 @@ html { background: var(--bg); }
 .daily-clock[data-stars="0"] { color: #ffb4aa; border-color: rgba(255, 122, 107, 0.5); box-shadow: none; }
 .daily-time { min-width: 3.1em; text-align: right; }
 .daily-goal { gap: 1px; }
+/* Práctica (R6.2): el encabezado lo dice en lugar del título y no se muestran las estrellas. */
+.app[data-practice="true"] .daily-goal { display: none; }
+.app[data-practice="true"] .level-num { color: #a9b4d6; }
+.app[data-practice="true"] .daily-clock { color: #cfd8f2; border-color: rgba(169, 180, 214, 0.35); box-shadow: none; }
+
+/* Racha (R6.2): llama tallada (ámbar, naranja y magenta) y los siete días de la semana. */
+.flame-icon { display: block; width: 12px; height: 15px; overflow: visible; }
+.flame-icon .fl-body { fill: #ff9f5a; }
+.flame-icon .fl-side { fill: var(--magenta); opacity: 0.75; }
+.flame-icon .fl-core { fill: #ffe9a8; }
+.daily-label, .daily-flame { display: inline-flex; align-items: center; }
+.daily-label { gap: 10px; }
+.daily-flame { gap: 4px; font-size: 14px; font-variant-numeric: tabular-nums; color: #ffc98a; }
+.daily-flame[hidden] { display: none; }
+.daily-streak { margin: 0 0 12px; padding-top: 9px; border-top: 1px solid rgba(170, 190, 255, 0.14); }
+.streak-line { margin: 0 0 7px; display: flex; align-items: center; justify-content: center; gap: 16px; font-family: var(--font-tech); font-size: 13px; }
+.streak-now { display: inline-flex; align-items: center; gap: 6px; color: var(--muted); }
+.streak-now.is-on { color: #ffc98a; }
+.streak-now:not(.is-on) .flame-icon { opacity: 0.35; filter: grayscale(1); }
+.streak-best { color: var(--muted); }
+.streak-week { display: flex; justify-content: center; gap: 5px; }
+.week-day { display: flex; flex-direction: column; align-items: center; gap: 3px; width: 24px; font-size: 11px; color: var(--muted); }
+.week-letter { text-transform: uppercase; line-height: 1; }
+.week-mark { box-sizing: border-box; display: grid; place-items: center; width: 22px; height: 22px; border: 1px solid rgba(170, 190, 255, 0.22); background: rgba(9, 10, 20, 0.5); }
+.week-day[data-mode="evolution"] .week-mark { border-color: rgba(178, 123, 255, 0.6); }
+.week-day[data-mode="evolution"] .week-letter, .streak-weekend { color: #c8b6ff; }
+.week-day[data-state="star"] .week-mark { border-color: rgba(255, 201, 77, 0.75); background: rgba(255, 201, 77, 0.14); }
+.week-day .star-icon { width: 13px; height: 13px; }
+.week-day .star-icon path { fill: var(--protect); }
+.week-day[data-state="failed"] .week-mark::after { content: ''; width: 8px; height: 2px; background: #ffb4aa; }
+.week-day[data-state="missed"] .week-mark::after { content: ''; width: 4px; height: 4px; background: rgba(169, 180, 214, 0.45); }
+.week-day[data-state="future"] { opacity: 0.6; }
+.week-day.is-today .week-letter { color: #fff; font-weight: 700; }
+.week-day.is-today .week-mark { outline: 1px solid rgba(77, 232, 255, 0.85); outline-offset: 1px; }
+.streak-weekend { margin: 7px 0 0; font-size: 11px; text-align: center; }
+.daily-goal-item { white-space: nowrap; }
+@media (max-width: 360px) { .app[data-daily-mode="timed"] .level-info { font-size: 12px; letter-spacing: 0; } }
+.confirm-modal .modal-card { max-width: min(88%, 320px); text-align: center; }
 .daily-goal .star { width: 11px; height: 11px; }
 /* Contrarreloj: tablero y figura ocultos hasta «Empezar» y durante la pausa (el cronómetro se
    detiene). En la figura evolutiva (sin tiempo) se ven desde el principio. */

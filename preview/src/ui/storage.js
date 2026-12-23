@@ -1,14 +1,16 @@
 // Guardado del progreso en localStorage, tolerante a fallos: si el almacenamiento no
 // existe, está bloqueado o lleno, el juego sigue funcionando con el progreso en memoria.
-import { parseProgress, serializeProgress } from '../core/progress.js?v=539a60a';
-import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=539a60a';
-import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=539a60a';
-import { bestAfter, levelStars, parseStars, serializeStars } from '../core/stars.js?v=539a60a';
+import { parseProgress, serializeProgress } from '../core/progress.js?v=e7e5f5d';
+import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=e7e5f5d';
+import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=e7e5f5d';
+import { bestAfter, levelStars, parseStars, serializeStars } from '../core/stars.js?v=e7e5f5d';
 import {
-  balance, creditAd, creditDaily, creditLevel, migrateWallet, parseWallet, purchase, refundRetired, serializeWallet, spent,
-} from '../core/fragments.js?v=539a60a';
-import { emptyEquipped, isOwned, parseEquipped, RETIRED_ITEMS, serializeEquipped } from '../core/cosmetics.js?v=539a60a';
-import { parseDaily, recordDaily, serializeDaily, totalFragments } from '../core/daily.js?v=539a60a';
+  adsLeft, balance, creditAd, creditDaily, creditLevel, migrateWallet, parseWallet, purchase, refundRetired, serializeWallet, spent,
+} from '../core/fragments.js?v=e7e5f5d';
+import { emptyEquipped, isOwned, parseEquipped, RETIRED_ITEMS, serializeEquipped } from '../core/cosmetics.js?v=e7e5f5d';
+import {
+  beginAttempt, closeAttempt, officialAttempt, parseDaily, recordDaily, serializeDaily, streakOf, totalFragments, updateAttempt, weekOf,
+} from '../core/daily.js?v=e7e5f5d';
 
 /**
  * Prefijo de todas las claves de localStorage. Por defecto 'shape-logic'. Una publicación
@@ -373,16 +375,37 @@ export function createDailyStore({ storage, key = DAILY_KEY }) {
   if (issue === 'dañado' && storage) {
     try { storage.setItem(`${key}.dañado`, text); } catch { /* sin espacio: se ignora */ }
   }
+  let lastText = text;
+  // Otra pestaña puede haber empezado o terminado el intento de hoy: antes de decidir se vuelve a
+  // leer lo guardado (solo se interpreta si ha cambiado).
+  const refresh = () => {
+    if (!storage || !available) return;
+    let now;
+    try { now = storage.getItem(key); } catch { return; }
+    if (now === lastText) return;
+    const fresh = parseDaily(now);
+    if (fresh.issue === 'dañado') return;
+    state = fresh.state;
+    lastText = now;
+  };
   const persist = () => {
     if (!storage) return false;
     try {
-      storage.setItem(key, serializeDaily(state));
+      const data = serializeDaily(state);
+      storage.setItem(key, data);
+      lastText = data;
       available = true;
       return true;
     } catch {
       available = false;
       return false;
     }
+  };
+  const change = (next) => {
+    if (next === state) return false;
+    state = next;
+    persist();
+    return true;
   };
   return {
     key,
@@ -392,8 +415,33 @@ export function createDailyStore({ storage, key = DAILY_KEY }) {
     get(day) { return Object.hasOwn(state.days, day) ? state.days[day] : null; },
     get fragments() { return totalFragments(state); },
     get ledger() { return state.ledger; },
+    /** Racha actual y mejor racha (R6.2). */
+    streak(today) { return streakOf(state, today); },
+    /** Los siete días de la semana de `today` (R6.2). */
+    week(today) { return weekOf(state, today); },
+    /** Intento oficial del contrarreloj de un día (R6.2; `status: 'none'` si no ha empezado). */
+    official(day) { refresh(); return officialAttempt(state, day); },
+    /** Empieza el intento oficial ({ day, challenge, fingerprint }). false si ya se gastó. */
+    begin(attempt) { return change(beginAttempt(state, attempt)); },
+    /** Guarda el tiempo y el tablero del intento en curso. */
+    saveAttempt(day, data) { refresh(); return change(updateAttempt(state, day, data)); },
+    /** Termina el intento en curso sin superarlo ('lost' o 'abandoned'). */
+    endAttempt(day, status, ms) { refresh(); return change(closeAttempt(state, day, status, ms)); },
+    /**
+     * Supera el intento oficial en curso: lo cierra y registra su resultado en una sola escritura.
+     * null si ya no estaba en curso (terminado en otra pestaña): no se registra nada.
+     */
+    finish(result) {
+      refresh();
+      if (officialAttempt(state, result.day).status !== 'active') return null;
+      const out = recordDaily(closeAttempt(state, result.day, 'won', result.ms), result);
+      state = out.state;
+      persist();
+      return out;
+    },
     /** Registra un reto superado ({ day, challenge, ms, stars }). Ver core/daily.js. */
     record(result) {
+      refresh();
       const out = recordDaily(state, result);
       state = out.state;
       persist();
@@ -499,8 +547,13 @@ export function createFragmentStore({ storage, key = FRAGMENTS_KEY, readOnly = f
     level(levelId, stars) { return apply(creditLevel(wallet, levelId, stars)); },
     /** Paga el reto de un día hasta `fragments`; devuelve los Fragmentos nuevos. */
     daily(day, fragments) { return apply(creditDaily(wallet, day, fragments)); },
-    /** Anuncio recompensado completado: +10. En modo prueba no cambia nada (devuelve 0). */
-    ad() { return readOnly ? 0 : apply(creditAd(wallet)); },
+    /** Anuncios de +10 que quedan ese día (R6.2). */
+    adsLeft(day) { return adsLeft(wallet, day); },
+    /**
+     * Anuncio recompensado completado, iniciado el día `day`: +10, o 0 si ese día ya no quedan.
+     * En modo prueba no cambia nada (devuelve 0).
+     */
+    ad(day) { return readOnly ? 0 : apply(creditAd(wallet, day)); },
     /** Fragmentos gastados en la colección (R4.2). */
     get spent() { return spent(real); },
     /** ¿Comprado? (clave «material:opal»). */
