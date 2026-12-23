@@ -9,7 +9,7 @@
 // Tiempos de cada nivel de dificultad (segundos): 3 estrellas hasta el primero, 2 hasta el
 // segundo y 1 hasta el tercero. Se ajustan aquí, por nivel de dificultad, o en un reto
 // concreto con `times: [a, b, c]`.
-import { parseLevel } from './level.js?v=c0e6ab1';
+import { parseLevel } from './level.js?v=4802ebb';
 
 export const DAILY_TIERS = Object.freeze({
   normal: Object.freeze([30, 60, 90]),

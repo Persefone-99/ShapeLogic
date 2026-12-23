@@ -1,6 +1,6 @@
 // Dibujo del tablero y de la figura objetivo con elementos DOM y CSS.
 // Cada pieza es un contenedor posicionado en porcentajes de la cuadrícula.
-import { ANCHOR_ICON, colorMarkIcon, linkIcon } from './icons.js?v=c0e6ab1';
+import { ANCHOR_ICON, colorMarkIcon, linkIcon } from './icons.js?v=4802ebb';
 
 // Colores decorativos de las piezas clásicas (no tienen significado en el juego).
 const PALETTE = ['#4de8ff', '#ff5fd2', '#9dff6a', '#ffc94d', '#a98bff', '#ff7a6b', '#4dffc3', '#5b9bff'];
@@ -516,10 +516,17 @@ export class BoardView {
    * (transform) desde la fila de partida hasta cero, que el compositor anima sin recalcular el
    * diseño ni volver a pintar la pieza (con sus brillos, escudos, anclas y materiales) en cada
    * fotograma. El desplazamiento se expresa en su propia altura: no hace falta leer el tablero.
+   *
+   * R5.6: la caída se puede preparar antes de que empiece (startDelay): la pieza queda quieta en
+   * su fila de partida durante la espera y el propio compositor inicia la caída a su hora, aunque
+   * el hilo principal esté ocupado en ese momento (dibujando la eliminación, las esquirlas o las
+   * capas de los materiales). Antes, la caída empezaba con un temporizador y un fotograma más del
+   * hilo principal, y cualquier trabajo en ese instante la retrasaba.
    * @param {number} cellMs tiempo que tarda en caer una casilla (ver `fallDuration`)
-   * @returns {Promise<void>}
+   * @param {number} [startDelay] espera hasta el inicio de la caída (ms)
+   * @returns {Promise<void>} se resuelve cuando aterriza la última pieza
    */
-  animateFalls(pieces, falls, cellMs) {
+  animateFalls(pieces, falls, cellMs, startDelay = 0) {
     const longest = Math.max(0, ...fallSchedule(falls, cellMs).map((l) => l.at));
     for (const piece of pieces) {
       const distance = falls[piece.id] || 0;
@@ -531,13 +538,13 @@ export class BoardView {
       const duration = fallDuration(distance, cellMs);
       if (!duration || typeof el.animate !== 'function') continue;
       const height = Math.max(...ys) - top + 1;
-      el.animate([{ transform: `translateY(${num((-distance / height) * 100)}%)` }, { transform: 'none' }], { duration, easing: GRAVITY, fill: 'backwards' });
+      el.animate([{ transform: `translateY(${num((-distance / height) * 100)}%)` }, { transform: 'none' }], { duration, delay: startDelay, easing: GRAVITY, fill: 'backwards' });
       // Destello de aterrizaje: alternar entre dos animaciones iguales la reinicia sin forzar
       // un recálculo del diseño (antes, offsetWidth en cada pieza).
-      el.style.setProperty('--land-delay', `${duration}ms`);
+      el.style.setProperty('--land-delay', `${startDelay + duration}ms`);
       el.dataset.land = el.dataset.land === 'a' ? 'b' : 'a';
     }
-    return wait(longest);
+    return wait(startDelay + longest);
   }
 
   celebrate() {

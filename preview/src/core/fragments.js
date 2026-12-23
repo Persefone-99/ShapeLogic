@@ -19,8 +19,8 @@
 // Compras (R4.2): `purchases` guarda lo pagado por cada elemento de la colección («material:opal»
 // → 80). Lo gastado se resta del saldo en el mismo registro que lo ganado, así que nunca queda
 // a medias; no se puede comprar dos veces lo mismo ni con un saldo insuficiente (nunca negativo).
-import { MAX_STARS } from './stars.js?v=c0e6ab1';
-import { DAILY_MAX } from './daily.js?v=c0e6ab1';
+import { MAX_STARS } from './stars.js?v=4802ebb';
+import { DAILY_MAX } from './daily.js?v=4802ebb';
 
 export const FRAGMENTS_VERSION = 1;
 export const FIRST_CLEAR_REWARD = 5;
