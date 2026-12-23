@@ -9,8 +9,8 @@
 // R2: eliminar una pieza vinculada se lleva también su pareja; el Escáner evalúa esa
 // eliminación como una sola acción (y la interfaz resalta las dos). Nunca se recomienda ni se
 // protege una pieza bloqueada: fija, protegida o vinculada a una protegida.
-import { lockedIds, matchesTarget, removalGroup, removePiece } from './rules.js?v=4802ebb';
-import { solve } from './solver.js?v=4802ebb';
+import { lockedIds, matchesTarget, removalGroup, removePiece } from './rules.js?v=e9f96c2';
+import { solve } from './solver.js?v=e9f96c2';
 
 // `required`: piezas protegidas, que toda solución debe conservar y que nunca se recomiendan.
 const solvableAfterRemoving = (state, target, id, required) => solve(removePiece(state, id).state, target, { required }).solvable;

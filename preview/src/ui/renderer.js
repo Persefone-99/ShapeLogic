@@ -1,6 +1,6 @@
 // Dibujo del tablero y de la figura objetivo con elementos DOM y CSS.
 // Cada pieza es un contenedor posicionado en porcentajes de la cuadrícula.
-import { ANCHOR_ICON, colorMarkIcon, linkIcon } from './icons.js?v=4802ebb';
+import { ANCHOR_ICON, colorMarkIcon, linkIcon } from './icons.js?v=e9f96c2';
 
 // Colores decorativos de las piezas clásicas (no tienen significado en el juego).
 const PALETTE = ['#4de8ff', '#ff5fd2', '#9dff6a', '#ffc94d', '#a98bff', '#ff7a6b', '#4dffc3', '#5b9bff'];
@@ -160,23 +160,6 @@ function glassSvg(local, bw, bh, frost = false) {
     + `<path class="g-edge" d="${edge}"/></svg>`;
 }
 
-// Capa decorativa de los materiales animados (R5.3): dentro del bisel, para no tocar el contorno.
-const FX_INSET = 0.1;
-
-/**
- * Capa animada de la Prism Collection: un elemento HTML recortado a la forma de la pieza (sin
- * divisiones entre casillas) con dos subcapas. Oculta salvo con un material animado; su
- * contenido y su movimiento (solo transform y opacidad) están en css/style.css.
- */
-function fxLayer(local, bw, bh) {
-  const loops = outline(local, FX_INSET);
-  const pts = [];
-  // Varios contornos (pieza con hueco): un solo polígono par-impar que vuelve a cada inicio.
-  for (const loop of loops) pts.push(...loop, loop[0]);
-  if (loops.length > 1) pts.push(loops[0][0]);
-  const clip = `polygon(${loops.length > 1 ? 'evenodd, ' : ''}${pts.map(([x, y]) => `${num((x / bw) * 100)}% ${num((y / bh) * 100)}%`).join(', ')})`;
-  return `<span class="fx" aria-hidden="true" style="clip-path: ${clip}"><span class="fx-a"><span class="fx-w"></span></span><span class="fx-b"></span></span>`;
-}
 
 /** Holograma de la figura objetivo: relleno translúcido, líneas de escaneo y contorno. */
 function holoSvg(local, bw, bh) {
@@ -207,13 +190,8 @@ export function buildShape(cells, cols, rows, { className, color, look = 'glass'
     left: pct(minX / cols), top: pct(minY / rows), width: pct(bw / cols), height: pct(bh / rows),
   });
   const local = cells.map(([x, y]) => [x - minX, y - minY]);
-  shape.innerHTML = look === 'holo' ? holoSvg(local, bw, bh) : glassSvg(local, bw, bh, frost) + fxLayer(local, bw, bh);
-  if (look !== 'holo') {
-    // Tamaño en casillas para la capa animada (sus tramas van en casillas, no en píxeles).
-    shape.style.setProperty('--bw', bw);
-    shape.style.setProperty('--bh', bh);
-    if (bh > bw) shape.classList.add('fx-tall');
-  }
+  // R5.7: sin la capa animada de los materiales retirados (antes, un elemento .fx por pieza).
+  shape.innerHTML = look === 'holo' ? holoSvg(local, bw, bh) : glassSvg(local, bw, bh, frost);
   for (const [x, y] of cells) {
     const cell = document.createElement('div');
     cell.className = 'cell';
@@ -447,8 +425,8 @@ export class BoardView {
   /**
    * Prepara las piezas que se van a mover (la eliminada y las que caerán) desde el mismo toque:
    * cada una pasa a su propia capa (se rasteriza mientras la eliminada se desvanece, no en el
-   * primer fotograma de la caída) y sus capas decorativas se detienen. Las demás piezas no se
-   * tocan: sus animaciones siguen en el compositor sin volver a pintarse. Sin ids, termina.
+   * primer fotograma de la caída). Las demás piezas no se tocan. Sin ids, termina. (R5.5-R5.6:
+   * también detenía las capas de los materiales animados, retirados en R5.7.)
    * @param {string[]} ids
    */
   setMoving(ids = []) {

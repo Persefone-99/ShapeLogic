@@ -19,8 +19,12 @@
 // Compras (R4.2): `purchases` guarda lo pagado por cada elemento de la colección («material:opal»
 // → 80). Lo gastado se resta del saldo en el mismo registro que lo ganado, así que nunca queda
 // a medias; no se puede comprar dos veces lo mismo ni con un saldo insuficiente (nunca negativo).
-import { MAX_STARS } from './stars.js?v=4802ebb';
-import { DAILY_MAX } from './daily.js?v=4802ebb';
+//
+// Elementos retirados (R5.7): su compra se quita del monedero y el saldo, que es lo ganado menos
+// lo gastado, recupera exactamente lo pagado. Sin la compra no hay nada que devolver otra vez,
+// y lo ganado no cambia: no se duplica ninguna recompensa.
+import { MAX_STARS } from './stars.js?v=e9f96c2';
+import { DAILY_MAX } from './daily.js?v=e9f96c2';
 
 export const FRAGMENTS_VERSION = 1;
 export const FIRST_CLEAR_REWARD = 5;
@@ -123,6 +127,23 @@ export function migrateWallet(wallet, saved) {
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const PURCHASE_KEY = /^(material|backdrop):[a-z][a-z-]*$/;
+
+/**
+ * Devuelve las compras de elementos retirados (R5.7), una sola vez.
+ * @param {string[]} keys claves de compra retiradas («material:stardust»)
+ * @returns {{ wallet: object, amount: number, items: string[] }} Fragmentos devueltos y claves
+ */
+export function refundRetired(wallet, keys) {
+  const items = keys.filter((key) => Object.hasOwn(wallet.purchases ?? {}, key));
+  if (!items.length) return { wallet, amount: 0, items };
+  const purchases = { ...wallet.purchases };
+  let amount = 0;
+  for (const key of items) {
+    amount += purchases[key];
+    delete purchases[key];
+  }
+  return { wallet: { ...wallet, purchases }, amount, items };
+}
 
 /**
  * Convierte cualquier valor leído en un monedero válido, sin lanzar nunca. Las entradas no

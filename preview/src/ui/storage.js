@@ -1,14 +1,14 @@
 // Guardado del progreso en localStorage, tolerante a fallos: si el almacenamiento no
 // existe, está bloqueado o lleno, el juego sigue funcionando con el progreso en memoria.
-import { parseProgress, serializeProgress } from '../core/progress.js?v=4802ebb';
-import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=4802ebb';
-import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=4802ebb';
-import { bestAfter, levelStars, parseStars, serializeStars } from '../core/stars.js?v=4802ebb';
+import { parseProgress, serializeProgress } from '../core/progress.js?v=e9f96c2';
+import { DEFAULT_LANGUAGE, LANGUAGES } from './i18n.js?v=e9f96c2';
+import { emptyAbilities, parseAbilities, serializeAbilities } from '../core/abilities.js?v=e9f96c2';
+import { bestAfter, levelStars, parseStars, serializeStars } from '../core/stars.js?v=e9f96c2';
 import {
-  balance, creditAd, creditDaily, creditLevel, migrateWallet, parseWallet, purchase, serializeWallet, spent,
-} from '../core/fragments.js?v=4802ebb';
-import { emptyEquipped, isOwned, parseEquipped, serializeEquipped } from '../core/cosmetics.js?v=4802ebb';
-import { parseDaily, recordDaily, serializeDaily, totalFragments } from '../core/daily.js?v=4802ebb';
+  balance, creditAd, creditDaily, creditLevel, migrateWallet, parseWallet, purchase, refundRetired, serializeWallet, spent,
+} from '../core/fragments.js?v=e9f96c2';
+import { emptyEquipped, isOwned, parseEquipped, RETIRED_ITEMS, serializeEquipped } from '../core/cosmetics.js?v=e9f96c2';
+import { parseDaily, recordDaily, serializeDaily, totalFragments } from '../core/daily.js?v=e9f96c2';
 
 /**
  * Prefijo de todas las claves de localStorage. Por defecto 'shape-logic'. Una publicación
@@ -450,10 +450,21 @@ export function createFragmentStore({ storage, key = FRAGMENTS_KEY, readOnly = f
     if (out.amount) { wallet = out.wallet; persist(); }
     return out.amount;
   };
+  // R5.7: devolución única de los elementos retirados (core/fragments.js). Se guarda al momento;
+  // en modo prueba solo en memoria, y el saldo que se muestra ya la incluye.
+  const refund = refundRetired(wallet, RETIRED_ITEMS);
+  if (refund.amount) {
+    wallet = refund.wallet;
+    if (readOnly) real = wallet;
+    persist();
+  }
   return {
     key,
     readOnly,
     get issue() { return issue; },
+    /** Fragmentos devueltos al cargar por elementos retirados (R5.7), y sus claves. */
+    get refunded() { return refund.amount; },
+    get refundedItems() { return [...refund.items]; },
     get available() { return available; },
     get balance() { return balance(real); },
     get migrated() { return wallet.migrated; },
@@ -549,6 +560,8 @@ export function createCosmeticsStore({ storage, owns, key = COSMETICS_KEY, readO
       return false;
     }
   };
+  // R5.7: lo equipado era un material retirado; queda guardado el original (Refraction).
+  if (parsed.retired) persist();
   return {
     key,
     get issue() { return issue; },

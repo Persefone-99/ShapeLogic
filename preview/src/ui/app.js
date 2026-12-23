@@ -1,31 +1,31 @@
 // Controlador de la interfaz: pantallas (menú, niveles, partida, ajustes y final), progreso,
 // idioma y conexión de la lógica (Game) con el dibujo y los controles.
-import { Game, STATUS } from '../core/game.js?v=4802ebb';
+import { Game, STATUS } from '../core/game.js?v=e9f96c2';
 import {
   continueLevel, emptyProgress, isCampaignComplete, isUnlocked, levelState, recordCompletion,
-} from '../core/progress.js?v=4802ebb';
-import { attachPointerInput, cellFromPoint } from './input.js?v=4802ebb';
-import { fitGrid } from './layout.js?v=4802ebb';
-import { BoardView, buildShape, colorFor, fallSchedule, renderTarget, wait } from './renderer.js?v=4802ebb';
-import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=4802ebb';
-import { levelStars, maxStars, starsForUndos } from '../core/stars.js?v=4802ebb';
-import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=4802ebb';
-import { DAILY_LEVELS } from '../core/daily-levels.js?v=4802ebb';
-import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=4802ebb';
+} from '../core/progress.js?v=e9f96c2';
+import { attachPointerInput, cellFromPoint } from './input.js?v=e9f96c2';
+import { fitGrid } from './layout.js?v=e9f96c2';
+import { BoardView, buildShape, colorFor, fallSchedule, renderTarget, wait } from './renderer.js?v=e9f96c2';
+import { migrateSavedGames, restoreGame, serializeGame } from '../core/savegame.js?v=e9f96c2';
+import { levelStars, maxStars, starsForUndos } from '../core/stars.js?v=e9f96c2';
+import { DAILY_UNLOCK_LEVEL, dailyChallenge, dailyIndex, dayKey, evolutionIndex, formatTime, starsForTime } from '../core/daily.js?v=e9f96c2';
+import { DAILY_LEVELS } from '../core/daily-levels.js?v=e9f96c2';
+import { EVOLUTION_LEVELS } from '../core/evolution-levels.js?v=e9f96c2';
 import {
   createAbilityStore, createCosmeticsStore, createDailyStore, createFragmentStore, createGameStore, createProgressStore, createSettingsStore, createStarsStore, createTipsStore, memoryStorage, TIP_IDS,
-} from './storage.js?v=4802ebb';
-import { SilentAudio } from '../audio/engine.js?v=4802ebb';
-import { levelMechanics } from '../core/level.js?v=4802ebb';
-import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=4802ebb';
+} from './storage.js?v=e9f96c2';
+import { SilentAudio } from '../audio/engine.js?v=e9f96c2';
+import { levelMechanics } from '../core/level.js?v=e9f96c2';
+import { LANGUAGE_NAMES, LANGUAGES, levelName, normalizeLanguage, translate } from './i18n.js?v=e9f96c2';
 import {
   ABILITY_IDS, abilitiesUsableOn, addCharges, consumeCharge, devAbilities, grantInitialCharges, markIntroSeen, UNLOCK_LEVEL,
-} from '../core/abilities.js?v=4802ebb';
-import { abilityHint } from '../core/hints.js?v=4802ebb';
-import { ABILITY_ICONS, ANCHOR_ICON, colorMarkIcon, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=4802ebb';
-import { NoRewardedAds } from './ads.js?v=4802ebb';
-import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=4802ebb';
-import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=4802ebb';
+} from '../core/abilities.js?v=e9f96c2';
+import { abilityHint } from '../core/hints.js?v=e9f96c2';
+import { ABILITY_ICONS, ANCHOR_ICON, colorMarkIcon, FRAGMENT_ICON, linkIcon, STAR_ICON, starsRow } from './icons.js?v=e9f96c2';
+import { NoRewardedAds } from './ads.js?v=e9f96c2';
+import { attachBackdrop, LOGO_SVG, PRISM_DEFS } from './prism.js?v=e9f96c2';
+import { COLLECTION_TEMPLATE, CollectionView } from './collection.js?v=e9f96c2';
 
 // removeMs: desaparición de la pieza; fallCellMs: caída de una casilla (la duración crece con
 // la distancia elevada a FALL_EXPONENT: caída acelerada). Una caída de 8 casillas dura unos 310 ms.
@@ -309,6 +309,8 @@ export class App {
       const out = this.fragments.migrate(savedRewards ? savedRewards() : this.#savedRewards());
       if (!testMode) this.recovered = out.amount;
     }
+    // R5.7: Fragmentos devueltos por los materiales retirados (una vez; aviso en el menú).
+    this.refunded = testMode ? 0 : (this.fragments.refunded ?? 0);
     this.lastReward = 0;
     // Colección (R4.2): solo se equipa lo adquirido (las compras están en el monedero).
     this.cosmetics = cosmetics ?? createCosmeticsStore({ storage: memoryStorage(), owns: (key) => this.fragments.owns(key) });
@@ -487,7 +489,7 @@ export class App {
     this.audio.setSfx(sfx);
     this.root.dataset.music = String(music);
     this.root.dataset.sfx = String(sfx);
-    // Sin animaciones decorativas, los materiales y fondos animados quedan con su acabado estático.
+    // Sin animaciones decorativas, los fondos animados quedan con su acabado estático.
     this.root.dataset.decor = String(decor);
     this.#renderAudioToggles();
   }
@@ -702,7 +704,7 @@ export class App {
     const amount = ok ? this.fragments.ad() : 0;
     if (!this.els) return amount;
     // El aviso de los Fragmentos recuperados (una vez) deja sitio al resultado del anuncio.
-    if (this.recovered) { this.recovered = 0; this.#renderMenu(); }
+    if (this.recovered || this.refunded) { this.recovered = 0; this.refunded = 0; this.#renderMenu(); }
     if (amount) this.#showWalletNote('fragments.got', { n: amount }, 'ok');
     else this.#showWalletNote('ad.cancelled', {}, 'warn');
     this.#renderFragments(amount > 0);
@@ -717,6 +719,7 @@ export class App {
     if (this.games.issue === 'dañado') return 'notice.gamesDamaged';
     // Una vez, tras la migración de R4.1 (hasta empezar a jugar).
     if (this.recovered) return ['notice.fragments', { n: this.recovered }];
+    if (this.refunded) return ['notice.refund', { n: this.refunded }];
     return '';
   }
 
@@ -773,6 +776,7 @@ export class App {
     if (!this.testMode && !isUnlocked(this.progress, index + 1)) return false;
     this.#leaveGame();
     this.recovered = 0; // el aviso de los Fragmentos recuperados se ve hasta empezar a jugar
+    this.refunded = 0;
     this.loadLevel(index);
     this.showScreen('game');
     this.#showBanner();
@@ -1495,6 +1499,7 @@ export class App {
   openDaily(index = null, mode = null) {
     if (this.demo || !this.#dailyUnlocked() || !this.dailyLevels.length) return false;
     this.recovered = 0;
+    this.refunded = 0;
     const day = this.today();
     const today = this.#todayChallenge();
     const kind = mode ?? (Number.isInteger(index) ? 'timed' : today.mode);

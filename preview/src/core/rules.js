@@ -1,6 +1,6 @@
 // Reglas de partida: eliminar piezas y comparar con la figura objetivo.
-import { cellKey, columnCounts, occupiedKeys } from './grid.js?v=4802ebb';
-import { settle } from './gravity.js?v=4802ebb';
+import { cellKey, columnCounts, occupiedKeys } from './grid.js?v=e9f96c2';
+import { settle } from './gravity.js?v=e9f96c2';
 
 /**
  * Piezas que desaparecen al eliminar `pieceId`: la propia pieza y, si está vinculada (R2),
